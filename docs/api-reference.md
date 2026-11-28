@@ -2190,12 +2190,22 @@ Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user
           "artist": "No Clear Mind",
           "title": "Big Thing",
           "album": "Makena",
-          "count": 2
+          "count": 1
+        },
+        {
+          "summary": "The Best Pessimist - Above the Fog (Pt.2)",
+          "artist": "The Best Pessimist",
+          "title": "Above the Fog (Pt.2)",
+          "album": "",
+          "count": 1
         }
       ],
-      "top_artists": [{ "artist": "No Clear Mind", "count": 2 }],
+      "top_artists": [
+        { "artist": "No Clear Mind", "count": 1 },
+        { "artist": "The Best Pessimist", "count": 1 }
+      ],
       "top_albums": [
-        { "album": "Makena", "artist": "No Clear Mind", "count": 2 }
+        { "album": "Makena", "artist": "No Clear Mind", "count": 1 }
       ],
       "recent": [
         {
@@ -2205,6 +2215,17 @@ Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user
           "artist": "The Best Pessimist",
           "title": "Above the Fog (Pt.2)",
           "album": "",
+          "context": "",
+          "context_type": "",
+          "source": "lastfm"
+        },
+        {
+          "at": "2026-11-24T18:30:00Z",
+          "date": "2026-11-24",
+          "summary": "No Clear Mind - Big Thing",
+          "artist": "No Clear Mind",
+          "title": "Big Thing",
+          "album": "Makena",
           "context": "",
           "context_type": "",
           "source": "lastfm"
