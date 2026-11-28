@@ -252,7 +252,7 @@ describe('StatsView', () => {
     expect(html).not.toContain('Legacy Artist - Legacy Track')
   })
 
-  it('renders lifetime profile totals and canonical source ledger', async () => {
+  it('renders selected-period totals and canonical source ledger', async () => {
     const StatsView = (await import('/src/views/StatsView.vue')).default
     const { stats, load } = useStats()
     await load()
@@ -260,12 +260,13 @@ describe('StatsView', () => {
     const html = await render(StatsView)
 
     expect(stats.value.playback.total).toBe(11)
-    expect(html).toMatch(/>11<\/div>/)
+    expect(html).toMatch(/>5<\/div>/)
     expect(html).toMatch(/>4<\/div>/)
     expect(html).toMatch(/>8<\/div>/)
     expect(html).toMatch(/>5<\/div>/)
     expect(html).toContain(t('stats.totalPlays'))
-    expect(html).toContain(t('stats.allTime'))
+    expect(html).toContain(t('stats.period30'))
+    expect(html).not.toContain(t('stats.allTime'))
     expect(html).toContain(t('stats.sourceDowntify'))
     expect(html).toContain(t('stats.sourceLastfm'))
     expect(html).not.toContain(t('stats.sourceSpotify'))
@@ -299,7 +300,7 @@ describe('StatsView', () => {
     expect(html).toContain(t('stats.periodSummary', { days: 30 }))
     expect(html).toContain('data-source="lastfm"')
     expect(html).not.toContain('data-source="spotify"')
-    expect(html).toMatch(/data-play-count[^>]*>11</)
+    expect(html).toMatch(/data-play-count[^>]*>5</)
   })
 
   it('renders only two source rows, with Downtify as the solid bar', async () => {
@@ -388,6 +389,80 @@ describe('StatsView', () => {
     expect(html).toContain(t('stats.profileEmpty'))
     expect(html).not.toContain('undefined')
     expect(html).not.toContain('Invalid Date')
+  })
+
+  it('renders selected-period aggregates across Stats panels', async () => {
+    const StatsView = (await import('/src/views/StatsView.vue')).default
+    const { stats, days, load } = useStats()
+    await load()
+    days.value = 7
+    stats.value.playback.period = {
+      days: 7,
+      total: 2,
+      by_source: { downtify: 1, spotify: 0, lastfm: 1 },
+      unique: { tracks: 2, artists: 2, albums: 2 },
+      top_tracks: [
+        {
+          summary: 'Period Artist - Period Track',
+          artist: 'Period Artist',
+          title: 'Period Track',
+          album: 'Period Album',
+          count: 2,
+        },
+      ],
+      top_artists: [{ artist: 'Period Artist', count: 2 }],
+      top_albums: [
+        { album: 'Period Album', artist: 'Period Artist', count: 2 },
+      ],
+      recent: [
+        {
+          at: '2026-11-26T21:15:00+00:00',
+          date: '2026-11-26',
+          summary: 'Period Artist - Period Track',
+          artist: 'Period Artist',
+          title: 'Period Track',
+          album: 'Period Album',
+          context: '',
+          context_type: '',
+          source: 'lastfm',
+        },
+      ],
+      weeks: [{ start: '2026-11-21', end: '2026-11-27', count: 2 }],
+    }
+
+    const html = await render(StatsView)
+
+    expect(html).toContain('Period Track')
+    expect(html).toContain('Period Artist')
+    expect(html).toContain('Period Album')
+    expect(html.match(/stat-reveal[^>]*>\s*2\s*<\/div>/g)).toHaveLength(4)
+    expect(html).not.toContain('Artist - Track')
+    expect(html).not.toMatch(/>\s*Album\s*<\/h3>/)
+    expect(html).toMatch(/data-play-count[^>]*>2</)
+    expect(html).not.toContain(t('stats.allTime'))
+    expect(html).toMatch(/<section[^>]*aria-label="7 days"/)
+
+    // An older payload without the new period lists falls back to all-time.
+    stats.value.playback.period = {
+      days: 7,
+      total: 2,
+      by_source: { downtify: 1, spotify: 0, lastfm: 1 },
+    }
+    const fallbackHtml = await render(StatsView)
+
+    expect(fallbackHtml).toMatch(/stat-reveal[^>]*>\s*4\s*<\/div>/)
+    expect(fallbackHtml).toMatch(/stat-reveal[^>]*>\s*8\s*<\/div>/)
+    expect(fallbackHtml).toContain('Artist')
+    expect(fallbackHtml).toContain('Track')
+    expect(fallbackHtml).toContain('Album')
+    expect(fallbackHtml).toContain('data-source="lastfm"')
+    expect(fallbackHtml).not.toContain('Period Track')
+
+    // A payload without any period block uses the all-time total.
+    delete stats.value.playback.period
+    const legacyHtml = await render(StatsView)
+    expect(legacyHtml).toMatch(/stat-reveal[^>]*>\s*11\s*<\/div>/)
+    days.value = 30
   })
 })
 

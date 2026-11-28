@@ -94,7 +94,7 @@
 
       <section
         class="grid grid-cols-2 border-l-2 border-line md:grid-cols-4"
-        :aria-label="t('stats.allTime')"
+        :aria-label="selectedPeriodLabel"
       >
         <div
           v-for="metric in profileMetrics"
@@ -113,7 +113,7 @@
 
       <section class="border-b-2 border-line p-4 sm:p-6">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 class="eyebrow">{{ t('stats.allTime') }}</h2>
+          <h2 class="eyebrow">{{ selectedPeriodLabel }}</h2>
           <span class="mono text-faint">{{ t('stats.canonicalPlays') }}</span>
         </div>
         <div class="mt-4 flex h-3 border-2 border-line" aria-hidden="true">
@@ -122,7 +122,7 @@
             :key="row.source"
             class="h-full border-r-2 border-line last:border-r-0"
             :class="row.source === 'downtify' ? 'bg-fg' : 'bg-surface-2'"
-            :style="{ width: `${sourcePercent(row.count, playbackTotal)}%` }"
+            :style="{ width: `${sourcePercent(row.count, periodTotal)}%` }"
           />
         </div>
         <dl class="mt-3 grid gap-2 sm:grid-cols-3">
@@ -134,7 +134,7 @@
             <dt class="text-[13px]">{{ row.label }}</dt>
             <dd class="mono tabular text-faint">
               {{ number(row.count) }} ({{
-                formatPercent(sourcePercent(row.count, playbackTotal) / 100)
+                formatPercent(sourcePercent(row.count, periodTotal) / 100)
               }})
             </dd>
           </div>
@@ -153,7 +153,7 @@
                 class="mono tabular flex shrink-0 items-center border-l-2 border-line px-3 text-faint"
                 :title="t('stats.plays')"
               >
-                {{ number(playbackTotal) }}
+                {{ number(periodTotal) }}
               </span>
             </div>
             <div
@@ -246,7 +246,7 @@
               <span
                 class="mono flex shrink-0 items-center border-l-2 border-line px-3 text-faint"
               >
-                {{ t('stats.allTime') }}
+                {{ selectedPeriodLabel }}
               </span>
             </div>
             <ol v-if="topArtists.length" class="grid sm:grid-cols-2">
@@ -279,7 +279,7 @@
               <span
                 class="mono flex shrink-0 items-center border-l-2 border-line px-3 text-faint"
               >
-                {{ t('stats.allTime') }}
+                {{ selectedPeriodLabel }}
               </span>
             </div>
             <div
@@ -319,7 +319,7 @@
               <span
                 class="mono flex shrink-0 items-center border-l-2 border-line px-3 text-faint"
               >
-                {{ t('stats.allTime') }}
+                {{ selectedPeriodLabel }}
               </span>
             </div>
             <div
@@ -561,9 +561,13 @@ const periodOptions = computed(() => [
   { value: 30, label: t('stats.period30') },
   { value: 90, label: t('stats.period90') },
 ])
+const selectedPeriodLabel = computed(
+  () =>
+    periodOptions.value.find((option) => option.value === days.value)?.label ||
+    t('stats.periodSummary', { days: days.value })
+)
 
 const playback = computed(() => stats.value.playback || {})
-const playbackTotal = computed(() => Number(playback.value.total) || 0)
 const profile = computed(
   () =>
     playback.value.profile || {
@@ -576,9 +580,29 @@ const profile = computed(
       weeks: [],
     }
 )
+// Null placeholders keep the all-time fallbacks reachable for older payloads;
+// an empty list from a newer server is a genuine empty period.
 const period = computed(
-  () => playback.value.period || { total: 0, by_source: {} }
+  () =>
+    playback.value.period || {
+      total: null,
+      by_source: null,
+      unique: {},
+      top_tracks: null,
+      top_artists: null,
+      top_albums: null,
+      recent: null,
+      weeks: null,
+    }
 )
+const periodTotal = computed(
+  () => Number(period.value.total ?? playback.value.total) || 0
+)
+const periodUnique = computed(() => ({
+  tracks: period.value.unique?.tracks ?? profile.value.unique?.tracks ?? 0,
+  artists: period.value.unique?.artists ?? profile.value.unique?.artists ?? 0,
+  albums: period.value.unique?.albums ?? profile.value.unique?.albums ?? 0,
+}))
 const trackTime = computed(
   () =>
     playback.value.track_time || {
@@ -603,41 +627,43 @@ const profileMetrics = computed(() => [
   {
     key: 'plays',
     label: t('stats.totalPlays'),
-    value: number(playbackTotal.value),
+    value: number(periodTotal.value),
   },
   {
     key: 'artists',
     label: t('stats.uniqueArtists'),
-    value: number(profile.value.unique.artists),
+    value: number(periodUnique.value.artists),
   },
   {
     key: 'tracks',
     label: t('stats.uniqueTracks'),
-    value: number(profile.value.unique.tracks),
+    value: number(periodUnique.value.tracks),
   },
   {
     key: 'albums',
     label: t('stats.knownAlbums'),
-    value: number(profile.value.unique.albums),
+    value: number(periodUnique.value.albums),
   },
 ])
 
 const topTracks = computed(() =>
-  (playback.value.top_tracks || []).map((row) => ({
+  (period.value.top_tracks ?? playback.value.top_tracks ?? []).map((row) => ({
     ...row,
     parts: trackParts(row),
   }))
 )
 const topTrack = computed(() => topTracks.value[0] || null)
-const topArtists = computed(() => profile.value.top_artists || [])
+const topArtists = computed(
+  () => period.value.top_artists ?? profile.value.top_artists ?? []
+)
 const topAlbums = computed(() =>
-  (profile.value.top_albums || []).map((row) => ({
+  (period.value.top_albums ?? profile.value.top_albums ?? []).map((row) => ({
     ...row,
     cover: coverByAlbum.value.get(albumKey(row.artist, row.album)) || '',
   }))
 )
 const recentRows = computed(() =>
-  (playback.value.recent || [])
+  (period.value.recent ?? playback.value.recent ?? [])
     .filter((row) => row.source !== 'spotify')
     .slice(0, 10)
     .map((row) => ({
@@ -645,7 +671,7 @@ const recentRows = computed(() =>
       parts: trackParts(row),
     }))
 )
-const weeks = computed(() => profile.value.weeks || [])
+const weeks = computed(() => period.value.weeks ?? profile.value.weeks ?? [])
 const weekMax = computed(() =>
   Math.max(1, ...weeks.value.map((week) => Number(week.count) || 0))
 )
@@ -668,7 +694,9 @@ function sourceRows(bySource) {
   }))
 }
 
-const allSourceRows = computed(() => sourceRows(profile.value.by_source))
+const allSourceRows = computed(() =>
+  sourceRows(period.value.by_source ?? profile.value.by_source)
+)
 const periodSourceRows = computed(() => sourceRows(period.value.by_source))
 
 function sourcePercent(count, total) {
