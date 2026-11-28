@@ -418,8 +418,15 @@ def build_stats(
         listening_stats.get('period') if listening_stats is not None else None
     ) or {
         'days': window,
-        'total': 0,
-        'by_source': {'downtify': 0, 'spotify': 0, 'lastfm': 0},
+        'total': playback_total,
+        'by_source': profile.get(
+            'by_source',
+            {
+                'downtify': 0,
+                'spotify': 0,
+                'lastfm': 0,
+            },
+        ),
     }
     unique = (
         listening_stats.get('unique') if listening_stats is not None else None

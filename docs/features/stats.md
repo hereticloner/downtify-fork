@@ -8,7 +8,7 @@ Stats is a read-only personal listening profile at `/library/stats`. It counts *
 
 ## Period and account scope
 
-The **7 / 30 / 90 days** control applies to every panel on the page, not just a summary: totals and the four summary counts, the source split, unique counts, top lists (top track, top artists, top albums and top tracks), recent plays and the weekly buckets in the listening report all follow the selected window. Known track time and the Last.fm loved/MBID detail use the same window. Selected windows are inclusive UTC calendar days — today plus the preceding `days - 1` days. Older payloads that lack the selected-period fields fall back to the all-time values, so an older server still renders the page.
+The **7 / 30 / 90 days** control applies to every panel on the page, not just a summary: totals and the four summary counts, the source split, unique counts, top lists (top track, top artists, top albums and top tracks), recent plays and the weekly buckets in the listening report all follow the selected window. Known track time and the Last.fm loved/MBID detail use the same window. Selected windows are inclusive UTC calendar days — today plus the preceding `days - 1` days. Older payloads that lack the selected-period fields fall back to the all-time values for the metric cells, top lists, unique counts, recent plays and weekly buckets, so an older server still renders those panels. The period-summary sidebar renders zero for its total and source ledger when no `period` block is present.
 
 Archive first/last dates, the imported Last.fm row count and the backfill state are global metadata and do **not** change with the selected window. The web page shows the signed-in account. An admin can request the server-wide view through the API with `scope=server`; the page keeps the personal view. Library size and likes remain server-wide.
 
@@ -116,7 +116,7 @@ The listening profile adds this illustrative two-source payload (example counts,
     "profile": {
       "first_at": "2026-10-07T12:18:00+00:00",
       "last_at": "2026-11-25T12:00:00Z",
-      "unique": { "tracks": 3, "artists": 3, "albums": 1 },
+      "unique": { "tracks": 2, "artists": 2, "albums": 1 },
       "by_source": { "downtify": 1, "spotify": 0, "lastfm": 2 },
       "top_artists": [{ "artist": "No Clear Mind", "count": 2 }],
       "top_albums": [

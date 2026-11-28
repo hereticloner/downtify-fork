@@ -697,7 +697,9 @@ function sourceRows(bySource) {
 const allSourceRows = computed(() =>
   sourceRows(period.value.by_source ?? profile.value.by_source)
 )
-const periodSourceRows = computed(() => sourceRows(period.value.by_source))
+const periodSourceRows = computed(() =>
+  sourceRows(period.value.by_source ?? profile.value.by_source)
+)
 
 function sourcePercent(count, total) {
   const denominator = Number(total) || 0

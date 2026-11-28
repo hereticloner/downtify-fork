@@ -2163,7 +2163,7 @@ Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user
     "profile": {
       "first_at": "2026-10-07T12:18:00+00:00",
       "last_at": "2026-11-25T12:00:00Z",
-      "unique": { "tracks": 3, "artists": 3, "albums": 1 },
+      "unique": { "tracks": 2, "artists": 2, "albums": 1 },
       "by_source": { "downtify": 1, "spotify": 0, "lastfm": 2 },
       "top_artists": [{ "artist": "No Clear Mind", "count": 2 }],
       "top_albums": [

@@ -233,6 +233,12 @@ def test_activity_only_stats_builds_structured_listening_profile(tmp_path):
     }
     assert data['top_tracks'][0]['artist'] == 'Artist A'
     assert data['recent'][0]['title'] == 'Track A'
+    assert data['period']['total'] == 1
+    assert data['period']['by_source'] == {
+        'downtify': 1,
+        'spotify': 0,
+        'lastfm': 0,
+    }
 
 
 def test_stats_date_query_rejects_invalid_dates(client):

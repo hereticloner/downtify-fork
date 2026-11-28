@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { weekLabel } from '/src/lib/statsProfile'
 
 // Library index state shared by every useLibrary() caller in this file. Tests
 // mutate it in place to model which albums the background lookup discovered.
@@ -227,6 +228,13 @@ function expectPageHeader(html, title) {
 }
 
 describe('StatsView', () => {
+  afterEach(() => {
+    try {
+      useStats().days.value = 30
+    } catch {
+      // ignore
+    }
+  })
   it('renders the signed-in listener profile masthead', async () => {
     const StatsView = (await import('/src/views/StatsView.vue')).default
     const { load } = useStats()
@@ -318,6 +326,13 @@ describe('StatsView', () => {
     expect(html).not.toContain(t('stats.sourceSpotify'))
     expect(html).toContain(t('stats.sourceDowntify'))
     expect(html).toContain(t('stats.sourceLastfm'))
+  })
+
+  it('falls back to profile sources in the period-summary sidebar', () => {
+    const source = readView('StatsView.vue')
+    expect(source).toMatch(
+      /const periodSourceRows = computed\(\(\) =>\s*\n\s*sourceRows\(period\.value\.by_source \?\? profile\.value\.by_source\)/
+    )
   })
 
   it('does not render hourly patterns, heatmap or legacy dashboard panels', async () => {
@@ -441,6 +456,7 @@ describe('StatsView', () => {
     expect(html).toMatch(/data-play-count[^>]*>2</)
     expect(html).not.toContain(t('stats.allTime'))
     expect(html).toMatch(/<section[^>]*aria-label="7 days"/)
+    expect(html).toContain(weekLabel('2026-11-21', '2026-11-27'))
 
     // An older payload without the new period lists falls back to all-time.
     stats.value.playback.period = {

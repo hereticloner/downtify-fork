@@ -82,4 +82,13 @@ describe('Stats documentation contract', () => {
     )
     expect(section).toContain('partial final bucket')
   })
+
+  it('keeps the profile and period unique examples consistent', () => {
+    expect(apiReference).toContain(
+      '"unique": { "tracks": 2, "artists": 2, "albums": 1 }'
+    )
+    expect(apiReference).not.toContain(
+      '"unique": { "tracks": 3, "artists": 3, "albums": 1 }'
+    )
+  })
 })

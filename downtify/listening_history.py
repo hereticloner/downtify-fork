@@ -713,7 +713,7 @@ class ListeningStore:
                 'recent': period_recent,
                 'weeks': period_weeks,
             },
-            'unique': period_unique,
+            'unique': dict(period_unique),
             'track_time': {
                 'seconds': int(duration['duration_ms']) // 1000,
                 'plays_with_duration': with_duration,
