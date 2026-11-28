@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -70,6 +71,66 @@ def test_forget_user_also_removes_raw_provider_rows(tmp_path):
     assert spotify_history.count_plays(db) == 0
     assert lastfm_history.count_plays(db) == 0
     assert store.stats(user_id=0)['total'] == 0
+
+
+def test_stats_period_aggregates_selected_window(tmp_path):
+    store = ListeningStore(tmp_path / 'activity.db')
+    today = datetime.now(timezone.utc).date()
+    for source, key, label, offset in (
+        ('lastfm', 'old', 'Old', 40),
+        ('lastfm', 'medium', 'Medium', 20),
+        ('downtify', 'activity:recent', 'Recent', 1),
+        ('spotify', 'spotify:today', 'Today', 0),
+    ):
+        store.link_or_create(
+            user_id=1,
+            source=source,
+            source_key=key,
+            played_at=(
+                f'{(today - timedelta(days=offset)).isoformat()}T20:15:00Z'
+            ),
+            title=f'{label} Track',
+            artist=f'{label} Artist',
+            album=f'{label} Album',
+        )
+
+    seven = store.stats(user_id=1, days=7)
+    assert seven['total'] == 3
+    assert seven['period']['total'] == 1
+    assert seven['period']['unique'] == {
+        'tracks': 1,
+        'artists': 1,
+        'albums': 1,
+    }
+    assert seven['period']['top_tracks'][0]['title'] == 'Recent Track'
+    assert seven['period']['top_artists'] == [
+        {'artist': 'Recent Artist', 'count': 1}
+    ]
+    assert seven['period']['top_albums'] == [
+        {'album': 'Recent Album', 'artist': 'Recent Artist', 'count': 1}
+    ]
+    assert [row['title'] for row in seven['period']['recent']] == [
+        'Recent Track'
+    ]
+    assert len(seven['period']['weeks']) == 1
+    assert sum(row['count'] for row in seven['period']['weeks']) == 1
+
+    thirty = store.stats(user_id=1, days=30)['period']
+    assert thirty['total'] == 2
+    assert thirty['unique'] == {'tracks': 2, 'artists': 2, 'albums': 2}
+    assert len(thirty['weeks']) == 5
+    assert sum(row['count'] for row in thirty['weeks']) == 2
+    assert (
+        thirty['weeks'][0]['start'] == (today - timedelta(days=29)).isoformat()
+    )
+    assert thirty['weeks'][-1]['end'] == today.isoformat()
+
+    assert {row['title'] for row in seven['top_tracks']} == {
+        'Old Track',
+        'Medium Track',
+        'Recent Track',
+    }
+    assert len(seven['recent']) == 3
 
 
 @pytest.mark.asyncio

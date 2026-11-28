@@ -574,10 +574,12 @@ def test_period_aggregates_count_canonical_events_once(tmp_path):
 
     data = store.stats(user_id=1, days=7)
 
-    assert data['period'] == {
-        'days': 7,
-        'total': 1,
-        'by_source': {'downtify': 0, 'spotify': 0, 'lastfm': 1},
+    assert data['period']['days'] == 7
+    assert data['period']['total'] == 1
+    assert data['period']['by_source'] == {
+        'downtify': 0,
+        'spotify': 0,
+        'lastfm': 1,
     }
 
 

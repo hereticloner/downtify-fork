@@ -6,7 +6,7 @@ import asyncio
 import json
 import sqlite3
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -506,6 +506,73 @@ class ListeningStore:
                 'date(played_at) BETWEEN ? AND ?',
                 period_args,
             ).fetchone()
+            period_top_tracks = [
+                {
+                    'summary': row['summary'],
+                    'artist': row['artist'],
+                    'title': row['title'],
+                    'album': row['album'],
+                    'count': int(row['count']),
+                }
+                for row in conn.execute(
+                    f'SELECT {summary_sql} AS summary, MAX(artist) AS artist, '
+                    'MAX(title) AS title, MAX(album) AS album, '
+                    'COUNT(*) AS count '
+                    f'FROM listening_events {period_where}'
+                    'date(played_at) BETWEEN ? AND ? '
+                    "GROUP BY summary HAVING summary != '' "
+                    'ORDER BY count DESC, summary LIMIT 10',
+                    period_args,
+                ).fetchall()
+            ]
+            period_top_artists = [
+                {'artist': row['artist'], 'count': int(row['count'])}
+                for row in conn.execute(
+                    'SELECT artist, COUNT(*) AS count '
+                    f'FROM listening_events {period_where}'
+                    'date(played_at) BETWEEN ? AND ?'
+                    + " AND artist != ''"
+                    + ' GROUP BY artist ORDER BY count DESC, artist LIMIT 10',
+                    period_args,
+                ).fetchall()
+            ]
+            period_top_albums = [
+                {
+                    'album': row['album'],
+                    'artist': row['artist'],
+                    'count': int(row['count']),
+                }
+                for row in conn.execute(
+                    'SELECT album, artist, COUNT(*) AS count '
+                    f'FROM listening_events {period_where}'
+                    'date(played_at) BETWEEN ? AND ?'
+                    + " AND album != ''"
+                    + ' GROUP BY album, artist ORDER BY count DESC, album, '
+                    'artist LIMIT 8',
+                    period_args,
+                ).fetchall()
+            ]
+            period_recent = [
+                {
+                    'at': row['played_at'],
+                    'date': row['day'],
+                    'summary': row['summary'],
+                    'artist': row['artist'],
+                    'title': row['title'],
+                    'album': row['album'],
+                    'context': row['context'],
+                    'context_type': row['context_type'],
+                    'source': row['source'],
+                }
+                for row in conn.execute(
+                    f'SELECT played_at, date(played_at) AS day, '
+                    f'{summary_sql} AS summary, artist, title, album, context, '
+                    f'context_type, source FROM listening_events '
+                    f'{period_where}date(played_at) BETWEEN ? AND ? '
+                    'ORDER BY played_at DESC, id DESC LIMIT ?',
+                    (*period_args, max(1, int(recent_limit))),
+                ).fetchall()
+            ]
             duration = conn.execute(
                 'SELECT COALESCE(SUM(CASE WHEN duration_ms > 0 '
                 'THEN duration_ms ELSE 0 END), 0) AS duration_ms, '
@@ -584,6 +651,27 @@ class ListeningStore:
                     for offset in range(7)
                 ),
             })
+        period_weeks = []
+        start = date.fromisoformat(window_start)
+        end_limit = date.fromisoformat(window_end)
+        while start <= end_limit:
+            end = min(start + timedelta(days=6), end_limit)
+            period_weeks.append({
+                'start': start.isoformat(),
+                'end': end.isoformat(),
+                'count': sum(
+                    daily_counts.get(
+                        (start + timedelta(days=offset)).isoformat(), 0
+                    )
+                    for offset in range((end - start).days + 1)
+                ),
+            })
+            start = end + timedelta(days=1)
+        period_unique = {
+            'tracks': int(unique['tracks']),
+            'artists': int(unique['artists']),
+            'albums': int(unique['albums']),
+        }
         state = lastfm_history.import_state(self._path)
         lastfm = {
             'loved_plays': loved_plays,
@@ -618,12 +706,14 @@ class ListeningStore:
                 'days': window,
                 'total': period_total,
                 'by_source': by_source,
+                'unique': period_unique,
+                'top_tracks': period_top_tracks,
+                'top_artists': period_top_artists,
+                'top_albums': period_top_albums,
+                'recent': period_recent,
+                'weeks': period_weeks,
             },
-            'unique': {
-                'tracks': int(unique['tracks']),
-                'artists': int(unique['artists']),
-                'albums': int(unique['albums']),
-            },
+            'unique': period_unique,
             'track_time': {
                 'seconds': int(duration['duration_ms']) // 1000,
                 'plays_with_duration': with_duration,
