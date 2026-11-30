@@ -59,7 +59,8 @@ def _ranked_top_lists(
         "GROUP BY identity HAVING MAX(artist) != '' OR MAX(title) != ''), "
         'ranked AS (SELECT *, RANK() OVER (ORDER BY count DESC) AS rank '
         f'FROM grouped) SELECT {_SUMMARY_SQL} AS summary, artist, title, '
-        'album, count, rank FROM ranked ORDER BY count DESC, summary LIMIT 10'
+        'album, count, rank FROM ranked '
+        'ORDER BY count DESC, summary, album, artist LIMIT 10'
     )
     artists_query = (
         f'WITH grouped AS (SELECT {_ARTIST_IDENTITY} AS identity, '
@@ -845,7 +846,7 @@ class ListeningStore:
                 'ranked AS (SELECT *, RANK() OVER (ORDER BY count DESC) '
                 f'AS rank FROM grouped) SELECT {_SUMMARY_SQL} AS summary, '
                 'artist, title, album, count, rank FROM ranked '
-                'ORDER BY count DESC, summary LIMIT ?'
+                'ORDER BY count DESC, summary, album, artist LIMIT ?'
             )
             artists_query = (
                 f'WITH grouped AS (SELECT {_ARTIST_IDENTITY} AS identity, '

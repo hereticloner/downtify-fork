@@ -440,6 +440,30 @@ def test_pattern_detail_top_lists_rank_canonical_identity(tmp_path):
     assert detail['top_tracks'][0]['album'] == 'Alpha'
 
 
+def test_top_lists_rank_tied_same_summary_deterministic_order(tmp_path):
+    store = ListeningStore(tmp_path / 'activity.db')
+    today = datetime.now(timezone.utc).date()
+    # Same artist+title under three albums, all tied on count and summary.
+    for album, minute in (('z', 1), ('a', 20), ('m', 40)):
+        store.link_or_create(
+            user_id=1,
+            source='downtify',
+            source_key=album,
+            played_at=f'{today.isoformat()}T20:{minute:02d}:00Z',
+            artist='Artist',
+            title='Song',
+            album=album,
+        )
+
+    tracks = store.stats(user_id=1, days=0)['top_tracks']
+    assert [row['album'] for row in tracks] == ['a', 'm', 'z']
+    assert [row['rank'] for row in tracks] == [1, 1, 1]
+
+    detail = store.pattern_detail(1, 0, 'hour', 20)
+    assert [row['album'] for row in detail['top_tracks']] == ['a', 'm', 'z']
+    assert [row['rank'] for row in detail['top_tracks']] == [1, 1, 1]
+
+
 def test_lastfm_loved_and_mbid_counts_follow_all_time_window(tmp_path):
     db = tmp_path / 'activity.db'
     now = datetime.now(timezone.utc)
