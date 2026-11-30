@@ -22,6 +22,8 @@ Setting it up on a compose server:
 
 The device then shows up in **Settings → Spotify Mirror → Load devices**; plays started in Downtify begin there — silently — and land in your Spotify history. The container waits for PulseAudio and its null sink before starting Soloist; if audio never becomes ready it exits instead of running a device that immediately pauses. Check `docker logs downtify-mirror-1` when that happens.
 
+If **Downtify Mirror** vanishes from Spotify's device list while the container still reports `Up`, Soloist's Connect session has dropped: `docker restart downtify-mirror-1` re-registers it. A daily restart (for example a host cron entry at 04:00) keeps the session fresh; the silent mirror only loses the last mirrored play if one is running at that moment.
+
 > Soloist builds expire after 90 days; rebuild the image (`docker compose build --no-cache mirror`) to renew. An expired build exits with code 10.
 
 ## Changing the port

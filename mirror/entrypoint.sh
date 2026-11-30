@@ -5,6 +5,11 @@
 # Spotify Soloist builds expire after 90 days; rebuild the image before then.
 set -e
 
+# A restarted container keeps the previous run's PulseAudio runtime paths and
+# then pactl talks to a dead socket, so the daemon never comes up again.
+rm -rf /run/pulse /tmp/pulse-*
+rm -f /root/.config/pulse/*-runtime
+
 # A headless container has no sound card. PulseAudio as root only runs in
 # system mode; either way Soloist plays into a null sink. Starting the daemon
 # is asynchronous: wait for the server before loading the sink or Soloist
