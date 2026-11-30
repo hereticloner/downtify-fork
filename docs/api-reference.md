@@ -2116,7 +2116,7 @@ Library and usage numbers — see [Stats](features/stats.md). Stats counts **Dow
 
 ### `GET /api/stats`
 
-Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user`), optional `date=YYYY-MM-DD`, and optional `pattern=hour|weekday&bucket=N`. `scope=server` is admin-only. Invalid dates, unpaired pattern parameters, unknown pattern kinds and out-of-range buckets return `400`. Library size and likes are server-wide; activity and measured listening follow the selected account or server scope.
+Client. Query: `days=7|30|90|180|365|0` (default `30`; `0` means All time, the Stats page default), `scope=user|server` (default `user`), optional `date=YYYY-MM-DD`, and optional `pattern=hour|weekday&bucket=N`. Any other `days` value falls back to `30`. `scope=server` is admin-only. Invalid dates, unpaired pattern parameters, unknown pattern kinds and out-of-range buckets return `400`. Library size and likes are server-wide; activity and measured listening follow the selected account or server scope. The response separates global metadata (`playback.profile.first_at`/`last_at`, `playback.lastfm.imported_plays` and `playback.lastfm.backfill`) from range-scoped fields (`playback.period.*`, including `period.range` and `period.trend`).
 
 **Response:** illustrative two-source values (example counts, not a live measurement):
 
@@ -2144,7 +2144,8 @@ Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user
         "artist": "No Clear Mind",
         "title": "Big Thing",
         "album": "Makena",
-        "count": 2
+        "count": 2,
+        "rank": 1
       }
     ],
     "recent": [
@@ -2165,9 +2166,9 @@ Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user
       "last_at": "2026-11-25T12:00:00Z",
       "unique": { "tracks": 2, "artists": 2, "albums": 1 },
       "by_source": { "downtify": 1, "spotify": 0, "lastfm": 2 },
-      "top_artists": [{ "artist": "No Clear Mind", "count": 2 }],
+      "top_artists": [{ "artist": "No Clear Mind", "count": 2, "rank": 1 }],
       "top_albums": [
-        { "album": "Makena", "artist": "No Clear Mind", "count": 2 }
+        { "album": "Makena", "artist": "No Clear Mind", "count": 2, "rank": 1 }
       ],
       "weeks": [
         { "start": "2026-10-31", "end": "2026-11-06", "count": 0 },
@@ -2181,6 +2182,7 @@ Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user
     "best_day": { "date": "2026-11-25", "count": 2 },
     "period": {
       "days": 30,
+      "range": "days",
       "total": 2,
       "by_source": { "downtify": 0, "spotify": 0, "lastfm": 2 },
       "unique": { "tracks": 2, "artists": 2, "albums": 1 },
@@ -2190,22 +2192,24 @@ Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user
           "artist": "No Clear Mind",
           "title": "Big Thing",
           "album": "Makena",
-          "count": 1
+          "count": 1,
+          "rank": 1
         },
         {
           "summary": "The Best Pessimist - Above the Fog (Pt.2)",
           "artist": "The Best Pessimist",
           "title": "Above the Fog (Pt.2)",
           "album": "",
-          "count": 1
+          "count": 1,
+          "rank": 1
         }
       ],
       "top_artists": [
-        { "artist": "No Clear Mind", "count": 1 },
-        { "artist": "The Best Pessimist", "count": 1 }
+        { "artist": "No Clear Mind", "count": 1, "rank": 1 },
+        { "artist": "The Best Pessimist", "count": 1, "rank": 1 }
       ],
       "top_albums": [
-        { "album": "Makena", "artist": "No Clear Mind", "count": 1 }
+        { "album": "Makena", "artist": "No Clear Mind", "count": 1, "rank": 1 }
       ],
       "recent": [
         {
@@ -2237,7 +2241,17 @@ Client. Query: `days=7|30|90` (default `30`), `scope=user|server` (default `user
         { "start": "2026-11-12", "end": "2026-11-18", "count": 0 },
         { "start": "2026-11-19", "end": "2026-11-25", "count": 2 },
         { "start": "2026-11-26", "end": "2026-11-27", "count": 0 }
-      ]
+      ],
+      "trend": {
+        "granularity": "week",
+        "buckets": [
+          { "start": "2026-10-29", "end": "2026-11-04", "count": 0 },
+          { "start": "2026-11-05", "end": "2026-11-11", "count": 0 },
+          { "start": "2026-11-12", "end": "2026-11-18", "count": 0 },
+          { "start": "2026-11-19", "end": "2026-11-25", "count": 2 },
+          { "start": "2026-11-26", "end": "2026-11-27", "count": 0 }
+        ]
+      }
     },
     "unique": { "tracks": 2, "artists": 2, "albums": 1 },
     "track_time": {
@@ -2299,9 +2313,9 @@ Counts come from the library stores, the activity log and the canonical `listeni
 
 `playback.heatmap` is one `{date, count}` per day of the retained 364-day window, including zero days; `playback.streak_days` is the current consecutive-day run and `playback.best_day` is the maximum-count day, not merely the newest active day. `playback.recent` carries up to 400 newest Downtify/Last.fm canonical plays across all time, each `{at, date, summary, artist, title, album, context, context_type, source}`; an older payload may still contain a Spotify row, which Stats drops before rendering. `playback.top_contexts` groups those plays by known queue.
 
-`playback.profile` is the all-time canonical listening profile for the selected account scope. It contains global archive dates `first_at` and `last_at`, all-time `unique` counts, all-time `by_source` counts, up to ten `top_artists`, up to eight `top_albums` grouped by album and artist, and four consecutive seven-day UTC `weeks` ending today. Spotify-only rows are excluded from all of these; `by_source.spotify` is retained as `0` for compatibility. Empty history returns empty timestamps, zero counts and empty top lists; the four week rows remain present with zero counts. `playback.top_tracks` is also all-time; it keeps `summary` and `count` and adds structured `artist`, `title` and `album`.
+`playback.profile` is the all-time canonical listening profile for the selected account scope. It contains global archive dates `first_at` and `last_at`, all-time `unique` counts, all-time `by_source` counts, up to ten `top_artists`, up to eight `top_albums` grouped by album and artist, and four consecutive seven-day UTC `weeks` ending today. Spotify-only rows are excluded from all of these; `by_source.spotify` is retained as `0` for compatibility. Empty history returns empty timestamps, zero counts and empty top lists; the four week rows remain present with zero counts. `playback.top_tracks` is also all-time; it keeps `summary` and `count`, adds structured `artist`, `title` and `album`, and carries an integer `rank` (equal counts share a rank).
 
-`playback.period`, `playback.unique`, `playback.track_time`, `playback.patterns`, `playback.lastfm.loved_plays` and `playback.lastfm.mbid_plays` cover the selected inclusive UTC calendar window (today plus the preceding `days - 1` days) and the same Downtify/Last.fm source filter. `period` adds selected-window panels alongside its `days`, `total` and `by_source`: `period.unique` counts normalized track keys and non-empty artist/album names in the window; `period.top_tracks`, `period.top_artists` and `period.top_albums` are the window's top lists (up to ten, ten and eight entries, in the same shapes as their all-time counterparts); `period.recent` carries up to 400 newest plays in the window; and `period.weeks` holds consecutive seven-day UTC buckets anchored at the window start, with a possible partial final bucket ending on the window's last day. The top-level all-time fields (`playback.total`, `playback.top_tracks`, `playback.recent`, `playback.profile`) remain for compatibility, and the Stats page prefers the matching `period` fields when present, falling back to the all-time values for older payloads. `period.by_source` uses the canonical winning source after dedupe and keeps `spotify: 0`. `track_time` sums known track lengths and reports duration coverage; it is not listening time. `patterns.by_hour` has 24 UTC-hour counts and `patterns.by_weekday` has seven Sunday-first counts. `lastfm.imported_plays` and `lastfm.backfill` are global connection-level import facts, not window-scoped; loved means the linked scrobble was marked loved at import.
+`playback.period`, `playback.unique`, `playback.track_time`, `playback.patterns`, `playback.lastfm.loved_plays` and `playback.lastfm.mbid_plays` cover the selected inclusive UTC calendar window (today plus the preceding `days - 1` days), or the full stored history for `days=0` (All time), and use the same Downtify/Last.fm source filter. `period.range` is the additive `"days"` for the five finite windows and `"all"` for All time; `period.days` stays numeric (`0` for All time). `period` adds selected-window panels alongside its `days`, `range`, `total` and `by_source`: `period.unique` counts normalized track keys and non-empty artist/album names in the window; `period.top_tracks`, `period.top_artists` and `period.top_albums` are the window's top lists (up to ten, ten and eight entries, in the same shapes as their all-time counterparts, each row carrying an integer `rank` with competition ranking for ties); `period.recent` carries up to 400 newest plays in the window; `period.weeks` holds consecutive seven-day UTC buckets anchored at the window start (empty for All time), with a possible partial final bucket ending on the window's last day; and the additive `period.trend` is `{ "granularity": "week" | "month", "buckets": [{ "start", "end", "count" }] }`. For finite ranges `granularity` is `"week"` and the buckets reuse `period.weeks`; for All time `granularity` is `"month"` and the buckets are calendar-month buckets from the first stored play month through the current month, zero-filled and capped at today. The top-level all-time fields (`playback.total`, `playback.top_tracks`, `playback.recent`, `playback.profile`) remain for compatibility, and the Stats page prefers the matching `period` fields when present, falling back to the all-time values for older payloads; a present period payload whose `days`/`range` mismatch the request is rejected by the page as a retryable range error. The legacy `period.weeks` and `profile.weeks` are retained while the page prefers `period.trend`. `period.by_source` uses the canonical winning source after dedupe and keeps `spotify: 0`. `track_time` sums known track lengths and reports duration coverage; it is not listening time. `patterns.by_hour` has 24 UTC-hour counts and `patterns.by_weekday` has seven Sunday-first counts. `lastfm.imported_plays` and `lastfm.backfill`, and `profile.first_at`/`last_at`, are global connection-level facts, not window-scoped; loved means the linked scrobble was marked loved at import.
 
 Optional `date=YYYY-MM-DD` fills `playback.day` with that exact UTC day's true Downtify/Last.fm total and up to 400 newest plays. Without it, `day` is `{"date":"","total":0,"plays":[]}`. Optional `pattern=hour|weekday&bucket=N` fills `playback.pattern_detail` with the exact selected-period UTC bucket total, the same filtered source split (`spotify: 0`), top five tracks/artists and up to 50 newest plays plus `truncated`. Without it, the detail object has empty kind/bucket and zero/list defaults. `playback.context_labels` maps normalized Spotify context URIs present in the response to cached display names; the GET never calls Spotify. Historical raw metadata is copied into blank canonical album/context fields by an idempotent background fill-only pass; it never changes play identity or counts and never runs in this GET.
 

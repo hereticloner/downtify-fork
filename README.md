@@ -138,9 +138,9 @@ The first sync records a baseline and downloads nothing. **Auto-download new add
 
 ## Stats and Last.fm
 
-The Stats page at `/library/stats` is a personal listening profile built from **Downtify playback + Last.fm scrobbles only**. Spotify-only plays remain in the raw history archive for deduplication and metadata, but are excluded from every Stats aggregate and list. The **7 / 30 / 90 days** control applies to totals, source split, unique counts, top lists, recent plays and weekly buckets; archive dates and Last.fm import/backfill state stay global.
+The Stats page at `/library/stats` is a personal listening profile built from **Downtify playback + Last.fm scrobbles only**. Spotify-only plays remain in the raw history archive for deduplication and metadata, but are excluded from every Stats aggregate and list. One selector offers six ranges — **7 / 30 / 90 / 180 / 365 days and All time** (`days=0`, the default) — with no day picker. It applies to totals, source split, unique counts, top lists, recent plays and the listening trend. Finite ranges are inclusive UTC days with a weekly trend; All time covers the full stored history with a calendar-month trend. Archive dates, the imported Last.fm row count and backfill state are global metadata and do not change with the selected range.
 
-Connect Last.fm under **Settings → Scrobbling** to scrobble new Downtify plays and import existing history. Older scrobbles are imported backwards in bounded pages and resume after a restart or API failure. See [Stats](docs/features/stats.md) and [Scrobbling](docs/features/scrobbling.md).
+Connect Last.fm under **Settings → Scrobbling** to scrobble new Downtify plays and import existing history. Older scrobbles are imported backwards in bounded pages and resume after a restart or API failure. See [Stats](docs/features/stats.md), the [API reference](docs/api-reference.md#stats) and [Scrobbling](docs/features/scrobbling.md).
 
 ## What you can paste in
 

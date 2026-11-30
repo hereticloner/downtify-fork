@@ -8,9 +8,15 @@ Stats is a read-only personal listening profile at `/library/stats`. It counts *
 
 ## Period and account scope
 
-The **7 / 30 / 90 days** control applies to every panel on the page, not just a summary: totals and the four summary counts, the source split, unique counts, top lists (top track, top artists, top albums and top tracks), recent plays and the weekly buckets in the listening report all follow the selected window. Known track time and the Last.fm loved/MBID detail use the same window. Selected windows are inclusive UTC calendar days — today plus the preceding `days - 1` days. Older payloads that lack the selected-period fields fall back to the all-time values for the metric cells, top lists, unique counts, recent plays and weekly buckets, so an older server still renders those panels. The period-summary sidebar renders zero for its total and source ledger when no `period` block is present.
+One global segmented control offers exactly six ranges: **7 / 30 / 90 / 180 / 365 days and All time**. All time is the default (`days=0`) and means the full stored history — there is no day picker for custom day ranges. The five finite ranges are inclusive UTC calendar days: today plus the preceding `days - 1` days. Any other `days` value falls back to 30 for compatibility. The selection applies to every panel on the page, not just a summary: totals and the four summary counts, the source split, unique counts, top lists (top tracks, top artists and top albums), recent plays, known track time, loved/MBID detail and the listening trend (weekly buckets for finite ranges, calendar-month buckets for All time) all follow the selected window. Older payloads that lack the selected-period fields fall back to the all-time values for the metric cells, top lists, unique counts, recent plays and trend buckets, so an older server still renders those panels. A present period payload whose `days`/`range` do not match the selection shows a retryable range error instead of mislabeled data.
 
-Archive first/last dates, the imported Last.fm row count and the backfill state are global metadata and do **not** change with the selected window. The web page shows the signed-in account. An admin can request the server-wide view through the API with `scope=server`; the page keeps the personal view. Library size and likes remain server-wide.
+Global metadata does not change with the selected range: archive first/last dates, the imported Last.fm row count and the backfill state are connection-level facts. The web page shows the signed-in account. An admin can request the server-wide view through the API with `scope=server`; the page keeps the personal view. Library size and likes remain server-wide. The API response separates these two groups: `playback.profile.first_at`/`last_at`, `playback.lastfm.imported_plays` and `playback.lastfm.backfill` are global, while `playback.period.*` — including `period.range` and `period.trend` — is range-scoped.
+
+## Listening trend and range names
+
+The listening report is a range-aware **listening trend** driven by the additive `period.trend` field: `{ "granularity": "week" | "month", "buckets": [{ "start", "end", "count" }] }`. Finite ranges use `granularity: "week"` with consecutive seven-day UTC buckets anchored at the window start; when the window does not divide evenly into weeks, the final bucket is partial and ends on the window's last day. All time uses `granularity: "month"` with calendar-month buckets from the first stored play month through the current month, zero-filling empty months and capping the final month at today. Both bucket series are Spotify-filtered and sum to the selected period's total.
+
+`period.range` is the additive string `"days"` for the five finite windows and `"all"` for All time; `period.days` stays numeric (`0` for All time). The page always sends the selected value, so the API's own default of 30 applies only when `days` is omitted entirely. Legacy `period.weeks` and `profile.weeks` remain unchanged for compatibility — four fixed seven-day all-time buckets in `profile`, finite week buckets in `period` (empty for All time) — and the page prefers `period.trend` when present, falling back to `period.weeks` and then `profile.weeks`.
 
 ## Profile masthead
 
@@ -41,11 +47,7 @@ All three lists are selected-period rankings, falling back to their all-time cou
 - **Top albums** shows eight album/artist pairs with counts and real library cover art when a matching album is available locally; initials appear only as the missing or broken-art fallback. The same album name from different artists remains separate.
 - **Top tracks** ranks ten tracks with artist, known album and count. Structured `artist`, `title` and `album` fields accompany the existing `summary` label.
 
-Every list has a truthful empty state and excludes blank names where the aggregate requires them.
-
-## Listening report
-
-The report shows consecutive seven-day UTC buckets for the selected window, oldest first. Buckets are anchored at the window start — the first bucket begins on the first day of the window and each following bucket starts seven days later. When the window does not divide evenly into seven-day groups, the final bucket is partial and ends on the window's last day. Each row has a localized date range, exact canonical count and a flat ruled bar scaled to the busiest bucket. It is a weekly count report, not an hourly or weekday-pattern analysis. Older payloads fall back to the fixed four-week all-time profile report.
+Rows carry an additive integer `rank` using competition ranking (counts 2, 2, 1 → ranks 1, 1, 3). Identity is normalized and case-insensitive: tracks group by artist + title + album, artists by name, and albums by album + artist, and ordering stays deterministic for ties. Every list has a truthful empty state and excludes blank names where the aggregate requires them.
 
 ## Known track time
 
@@ -69,8 +71,8 @@ A background fill-only pass copies missing album names from linked Last.fm rows 
 - **Source filter** applies to all-time and period profiles, recent/top lists, track time, day detail and pattern detail: Spotify-only canonical rows are excluded everywhere in Stats, while the legacy `spotify` fields and raw rows are left intact.
 - **Startup catch-up** runs one bounded pass of each provider's importer before the periodic history loops start, so new Downtify/Last.fm pages and scrobbles appear without waiting for the next interval; a failing provider does not fail startup.
 - **All-time profile** aggregates every stored Downtify/Last.fm canonical row for the selected account scope. Top albums group by album and artist so different artists' same-named albums do not merge. This is the compatibility fallback when period fields are missing.
-- **Selected-period profile** reads Downtify/Last.fm canonical events from today and the preceding `days - 1` UTC calendar days. Source counts use the canonical winning source; unique tracks use `match_key`; unique artists/albums exclude empty names. The top lists and recent plays in `period` use the same window.
-- **Selected-period weeks** are consecutive seven-day UTC buckets anchored at the window start, with a possible partial final bucket ending on the window's last day. The all-time `profile.weeks` remain four fixed seven-day buckets ending today.
+- **Selected-period profile** reads Downtify/Last.fm canonical events from today and the preceding `days - 1` UTC calendar days, or every canonical event for All time (`days=0`, no date predicate). Source counts use the canonical winning source; unique tracks use `match_key`; unique artists/albums exclude empty names. The top lists, recent plays and trend in `period` use the same window.
+- **Selected-period trend** is `period.trend`: consecutive seven-day UTC buckets anchored at the window start for finite ranges, or calendar-month buckets from the first stored play to the current month for All time. The legacy `period.weeks` are consecutive seven-day UTC buckets anchored at the window start (empty for All time); the all-time `profile.weeks` remain four fixed seven-day buckets ending today.
 - **Known track time** sums positive `duration_ms` and reports how many period plays have a duration. It is track length, never measured listening time.
 - **Last.fm detail** counts distinct linked canonical events with a truthy raw `loved` value or non-empty MBID inside the selected window. Imported-row count and backfill state are global connection-level facts; malformed raw JSON is ignored safely.
 - **Historical enrichment** is a background, idempotent fill-only pass over already-linked raw Spotify/Last.fm rows. It repairs blank canonical album/context fields without changing source, identity, timestamp or play count, and never runs in a Stats GET.
@@ -79,13 +81,26 @@ A background fill-only pass copies missing album names from linked Last.fm rows 
 
 ## Retained API fields
 
-The existing `heatmap`, `streak_days`, `best_day`, `patterns`, `day`, `pattern_detail`, `top_contexts`, download and top-level `spotify` response fields remain available for compatibility. The top-level Spotify archive and legacy `by_source.spotify` are not Stats sources (the latter stays `0`); the current Stats view does not render them.
+The existing `heatmap`, `streak_days`, `best_day`, `patterns`, `day`, `pattern_detail`, `top_contexts`, download and top-level `spotify` response fields remain available for compatibility. The legacy `period.weeks` and `profile.weeks` fields are likewise retained while the page prefers `period.trend`. The top-level Spotify archive and legacy `by_source.spotify` are not Stats sources (the latter stays `0`); the current Stats view does not render them.
+
+## Localization
+
+New Stats copy is **English-only**: the new range, trend, rank, empty-state and range-error keys live only in `frontend/src/i18n/locales/en.js`. The other seven locales keep their existing translations and fall back to English for the new keys through `t()` — the new keys are not duplicated across all eight locales.
+
+## Planned follow-up (not shipped)
+
+Phase 1 ships the six ranges, complete range scoping, all-time summaries, trend buckets, rank/identity fixes, accessibility and deployment. Later work is **planned follow-up, not shipped behavior**:
+
+- **Phase 2 — Last.fm reports and browsing:** Last.week/month/year report cards with calendar navigation, derived facts (growth, plays/day, streaks), discovery and comparison charts, pagination beyond the current 10/8/10 caps, cached-only artwork, and a range-preserving share link. Stats GET stays network-free.
+- **Phase 3 — optional metadata-driven parity:** current loved-track sync (only with a supported credential flow, keeping loved-at-import counts), tag matrices, decade analysis, a listening fingerprint based on Downtify's own baseline, and artist/album/track detail pages.
+
+Social features, commerce, playback controls, global popularity scores and artist-country maps are explicit non-goals.
 
 ## API
 
-`GET /api/stats?days=30&scope=user` returns one object. `days` accepts `7`, `30` or `90`; anything else falls back to `30`. `scope=user` is the default and returns the signed-in account's activity. `scope=server` is admin-only and aggregates every account. Optional `date=YYYY-MM-DD` loads one exact UTC day into `playback.day`; invalid calendar dates return `400`. Optional `pattern=hour|weekday&bucket=N` loads exact bucket detail into `playback.pattern_detail`; both parameters are required together, hour is `0..23`, weekday is `0..6` (Sunday first), and invalid values return `400`.
+`GET /api/stats?days=30&scope=user` returns one object. `days` accepts exactly `7`, `30`, `90`, `180`, `365` or `0` (All time); anything else falls back to `30`. The Stats page defaults to All time and sends `days=0`, so the API's `30` default applies only when `days` is omitted. `scope=user` is the default and returns the signed-in account's activity. `scope=server` is admin-only and aggregates every account. Optional `date=YYYY-MM-DD` loads one exact UTC day into `playback.day`; invalid calendar dates return `400`. Optional `pattern=hour|weekday&bucket=N` loads exact bucket detail into `playback.pattern_detail`; both parameters are required together, hour is `0..23`, weekday is `0..6` (Sunday first), and invalid values return `400`.
 
-The listening profile adds this illustrative two-source payload (example counts, not a live measurement). The top-level `total`, `top_tracks`, `recent` and `profile` are all-time; `period` holds the selected window:
+The listening profile adds this illustrative two-source payload (example counts, not a live measurement). The top-level `total`, `top_tracks`, `recent` and `profile` are all-time; `period` holds the selected window (`period.range` is `"days"` here, `"all"` for `days=0`):
 
 ```json
 {
@@ -97,7 +112,8 @@ The listening profile adds this illustrative two-source payload (example counts,
         "artist": "No Clear Mind",
         "title": "Big Thing",
         "album": "Makena",
-        "count": 2
+        "count": 2,
+        "rank": 1
       }
     ],
     "recent": [
@@ -118,9 +134,9 @@ The listening profile adds this illustrative two-source payload (example counts,
       "last_at": "2026-11-25T12:00:00Z",
       "unique": { "tracks": 2, "artists": 2, "albums": 1 },
       "by_source": { "downtify": 1, "spotify": 0, "lastfm": 2 },
-      "top_artists": [{ "artist": "No Clear Mind", "count": 2 }],
+      "top_artists": [{ "artist": "No Clear Mind", "count": 2, "rank": 1 }],
       "top_albums": [
-        { "album": "Makena", "artist": "No Clear Mind", "count": 2 }
+        { "album": "Makena", "artist": "No Clear Mind", "count": 2, "rank": 1 }
       ],
       "weeks": [
         { "start": "2026-10-31", "end": "2026-11-06", "count": 0 },
@@ -131,6 +147,7 @@ The listening profile adds this illustrative two-source payload (example counts,
     },
     "period": {
       "days": 30,
+      "range": "days",
       "total": 2,
       "by_source": { "downtify": 0, "spotify": 0, "lastfm": 2 },
       "unique": { "tracks": 2, "artists": 2, "albums": 1 },
@@ -140,22 +157,24 @@ The listening profile adds this illustrative two-source payload (example counts,
           "artist": "No Clear Mind",
           "title": "Big Thing",
           "album": "Makena",
-          "count": 1
+          "count": 1,
+          "rank": 1
         },
         {
           "summary": "The Best Pessimist - Above the Fog (Pt.2)",
           "artist": "The Best Pessimist",
           "title": "Above the Fog (Pt.2)",
           "album": "",
-          "count": 1
+          "count": 1,
+          "rank": 1
         }
       ],
       "top_artists": [
-        { "artist": "No Clear Mind", "count": 1 },
-        { "artist": "The Best Pessimist", "count": 1 }
+        { "artist": "No Clear Mind", "count": 1, "rank": 1 },
+        { "artist": "The Best Pessimist", "count": 1, "rank": 1 }
       ],
       "top_albums": [
-        { "album": "Makena", "artist": "No Clear Mind", "count": 1 }
+        { "album": "Makena", "artist": "No Clear Mind", "count": 1, "rank": 1 }
       ],
       "recent": [
         {
@@ -187,12 +206,22 @@ The listening profile adds this illustrative two-source payload (example counts,
         { "start": "2026-11-12", "end": "2026-11-18", "count": 0 },
         { "start": "2026-11-19", "end": "2026-11-25", "count": 2 },
         { "start": "2026-11-26", "end": "2026-11-27", "count": 0 }
-      ]
+      ],
+      "trend": {
+        "granularity": "week",
+        "buckets": [
+          { "start": "2026-10-29", "end": "2026-11-04", "count": 0 },
+          { "start": "2026-11-05", "end": "2026-11-11", "count": 0 },
+          { "start": "2026-11-12", "end": "2026-11-18", "count": 0 },
+          { "start": "2026-11-19", "end": "2026-11-25", "count": 2 },
+          { "start": "2026-11-26", "end": "2026-11-27", "count": 0 }
+        ]
+      }
     }
   }
 }
 ```
 
-`profile` is all-time and account-scoped; its `weeks` are four consecutive seven-day UTC buckets ending today. `period` is the selected inclusive UTC window: `total`, `by_source`, `unique`, `top_tracks`, `top_artists`, `top_albums`, `recent` and `weeks` all cover that window, with `weeks` anchored at the window start and a possible partial final bucket. Empty history returns empty first/last timestamps, zero counts and empty top lists.
+`profile` is all-time and account-scoped; its `weeks` are four consecutive seven-day UTC buckets ending today. `period` is the selected inclusive UTC window (or full history for `days=0`): `range`, `total`, `by_source`, `unique`, `top_tracks`, `top_artists`, `top_albums`, `recent`, `weeks` and `trend` all cover that window. `weeks` and `trend` are anchored at the window start with a possible partial final bucket; for All time `weeks` is empty and `trend` uses calendar-month buckets. Empty history returns empty first/last timestamps, zero counts and empty top lists.
 
 See the [API reference](../api-reference.md#stats) for the complete response.
