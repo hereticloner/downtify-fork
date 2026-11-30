@@ -83,7 +83,8 @@ async function render() {
         weeks: [],
       },
       period: {
-        days: 30,
+        days: 0,
+        range: 'all',
         total: 3,
         by_source: { downtify: 1, spotify: 0, lastfm: 2 },
       },

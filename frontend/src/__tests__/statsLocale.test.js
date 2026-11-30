@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { setLocale, t } from '/src/i18n'
 import bg from '/src/i18n/locales/bg.js'
 import el from '/src/i18n/locales/el.js'
 import en from '/src/i18n/locales/en.js'
@@ -73,9 +74,22 @@ const required = [
   'patternClear',
 ]
 
+// New range copy ships in English only; t() falls back to it in the other
+// seven locales instead of duplicating translations.
+const englishOnly = [
+  'period180',
+  'period365',
+  'emptyPeriod',
+  'trendWeekly',
+  'trendMonthly',
+  'trendFullHistory',
+  'rangeMismatch',
+  'rangeMismatchHint',
+]
+
 describe('Stats locale contract', () => {
   it.each(Object.entries(locales))(
-    '%s has every Stats detail key',
+    '%s has every legacy Stats detail key',
     (code, messages) => {
       for (const key of required) {
         expect(messages.stats?.[key], `${code}.stats.${key}`).toBeDefined()
@@ -86,6 +100,32 @@ describe('Stats locale contract', () => {
       ).toBeTypeOf('string')
     }
   )
+
+  it('requires the new Stats range keys only in English', () => {
+    for (const key of englishOnly) {
+      expect(en.stats?.[key], `en.stats.${key}`).toBeDefined()
+    }
+    for (const [code, messages] of Object.entries(locales)) {
+      if (code === 'en') continue
+      for (const key of englishOnly) {
+        expect(messages.stats?.[key], `${code}.stats.${key}`).toBeUndefined()
+      }
+    }
+  })
+})
+
+describe('Stats English fallback', () => {
+  it('uses English for new keys when another locale is selected', async () => {
+    await setLocale('tr')
+    try {
+      expect(t('stats.allTime')).toBe('Tüm zamanlar')
+      for (const key of englishOnly) {
+        expect(t(`stats.${key}`), `tr fallback for ${key}`).toBe(en.stats[key])
+      }
+    } finally {
+      await setLocale('en')
+    }
+  })
 })
 
 describe('Stats two-source copy', () => {

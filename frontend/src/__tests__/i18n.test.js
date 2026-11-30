@@ -34,6 +34,19 @@ function valueAt(obj, key) {
 }
 
 const enKeys = allKeys(en).sort()
+// New Stats range copy ships in English only; the other locales rely on
+// t()'s English fallback instead of duplicating these keys.
+const ENGLISH_ONLY = new Set([
+  'stats.emptyPeriod',
+  'stats.period180',
+  'stats.period365',
+  'stats.rangeMismatch',
+  'stats.rangeMismatchHint',
+  'stats.trendFullHistory',
+  'stats.trendMonthly',
+  'stats.trendWeekly',
+])
+const parityKeys = enKeys.filter((key) => !ENGLISH_ONLY.has(key))
 const placeholders = (text) =>
   [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
@@ -42,7 +55,9 @@ describe('i18n locale key consistency', () => {
     const messages = messagesFor(code)
     describe(code, () => {
       it('has exactly the same keys as en', () => {
-        expect(allKeys(messages).sort()).toEqual(enKeys)
+        expect(allKeys(messages).sort()).toEqual(
+          code === 'en' ? enKeys : parityKeys
+        )
       })
 
       it('declares a language name', () => {
@@ -59,6 +74,8 @@ describe('i18n locale key consistency', () => {
 
       it('uses the same placeholders as en', () => {
         for (const key of enKeys) {
+          // English-only keys are absent from the other locales by design.
+          if (ENGLISH_ONLY.has(key)) continue
           // `one` forms may drop {count} ("Every hour").
           if (key.endsWith('.one')) continue
           const theirs = placeholders(valueAt(messages, key))

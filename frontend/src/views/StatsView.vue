@@ -11,11 +11,13 @@
       />
     </div>
 
-    <div v-else-if="error" class="border-b-2 border-line p-4">
+    <div v-else-if="error || rangeMismatch" class="border-b-2 border-line p-4">
       <UiEmpty
         icon="alert"
-        :title="t('library.loadFailed')"
-        :body="t('library.loadFailedHint')"
+        :title="error ? t('library.loadFailed') : t('stats.rangeMismatch')"
+        :body="
+          error ? t('library.loadFailedHint') : t('stats.rangeMismatchHint')
+        "
       >
         <UiButton icon="refresh" @click="load">{{
           t('common.retry')
@@ -87,7 +89,7 @@
                 <span class="eyebrow ml-2">{{ t('stats.plays') }}</span>
               </p>
             </div>
-            <p v-else class="text-[13px] text-faint">{{ t('stats.empty') }}</p>
+            <p v-else class="text-[13px] text-faint">{{ emptyCopy }}</p>
           </div>
         </div>
       </section>
@@ -233,7 +235,7 @@
                 </tbody>
               </table>
               <p v-if="!recentRows.length" class="p-4 text-[13px] text-faint">
-                {{ t('stats.empty') }}
+                {{ emptyCopy }}
               </p>
             </div>
           </section>
@@ -256,7 +258,7 @@
                 class="flex min-w-0 items-baseline gap-3 border-b border-line-2 px-3 py-3 sm:[&:nth-child(odd)]:border-r-2 sm:[&:nth-child(odd)]:border-line"
               >
                 <span class="mono w-6 shrink-0 text-faint">{{
-                  String(index + 1).padStart(2, '0')
+                  String(row.rank ?? index + 1).padStart(2, '0')
                 }}</span>
                 <span class="min-w-0 flex-1 truncate font-bold">{{
                   row.artist
@@ -267,7 +269,7 @@
               </li>
             </ol>
             <p v-else class="p-4 text-[13px] text-faint">
-              {{ t('stats.empty') }}
+              {{ emptyCopy }}
             </p>
           </section>
 
@@ -307,7 +309,7 @@
               </article>
             </div>
             <p v-else class="p-4 text-[13px] text-faint">
-              {{ t('stats.empty') }}
+              {{ emptyCopy }}
             </p>
           </section>
 
@@ -367,7 +369,7 @@
                     <td
                       class="mono border-r-2 border-line px-2 py-2 text-center text-faint"
                     >
-                      {{ String(index + 1).padStart(2, '0') }}
+                      {{ String(row.rank ?? index + 1).padStart(2, '0') }}
                     </td>
                     <td
                       class="max-w-64 truncate border-r-2 border-line px-3 py-2 font-bold"
@@ -393,7 +395,7 @@
                 </tbody>
               </table>
               <p v-if="!topTracks.length" class="p-4 text-[13px] text-faint">
-                {{ t('stats.empty') }}
+                {{ emptyCopy }}
               </p>
             </div>
           </section>
@@ -403,54 +405,29 @@
           <section class="border-b-2 border-line p-4 sm:p-6">
             <div class="flex items-baseline justify-between gap-3">
               <h2 class="eyebrow">{{ t('stats.listeningReport') }}</h2>
-              <span class="mono text-faint">{{
-                t('stats.canonicalPlays')
-              }}</span>
+              <span class="mono text-faint">{{ trendScopeLabel }}</span>
             </div>
             <ol class="mt-4 flex flex-col gap-4">
-              <li v-for="week in weeks" :key="week.start">
+              <li v-for="bucket in trendBuckets" :key="bucket.start">
                 <div class="flex items-baseline justify-between gap-3">
                   <span class="text-[13px]">{{
-                    weekLabel(week.start, week.end, locale)
+                    trendBucketLabel(bucket)
                   }}</span>
                   <span class="mono tabular text-faint">{{
-                    number(week.count)
+                    number(bucket.count)
                   }}</span>
                 </div>
                 <div class="mt-2 h-2 border border-line-2" aria-hidden="true">
                   <div
                     class="h-full bg-fg"
-                    :style="{ width: `${weekPercent(week.count)}%` }"
+                    :style="{ width: `${weekPercent(bucket.count)}%` }"
                   />
                 </div>
               </li>
             </ol>
-          </section>
-
-          <section class="border-b-2 border-line p-4 sm:p-6">
-            <h2 class="eyebrow">{{ t('stats.periodSummary', { days }) }}</h2>
-            <div
-              class="text-display mt-3 text-3xl leading-none font-bold tabular"
-            >
-              {{ number(period.total ?? 0) }}
-              <span class="eyebrow ml-2">{{ t('stats.plays') }}</span>
-            </div>
-            <dl class="mt-4 flex flex-col gap-2">
-              <div
-                v-for="row in periodSourceRows"
-                :key="row.source"
-                class="flex items-baseline justify-between gap-3 border-b border-line-2 pb-2"
-              >
-                <dt class="text-[13px]">{{ row.label }}</dt>
-                <dd class="mono tabular text-faint">
-                  {{ number(row.count) }} ({{
-                    formatPercent(
-                      sourcePercent(row.count, period.total ?? 0) / 100
-                    )
-                  }})
-                </dd>
-              </div>
-            </dl>
+            <p v-if="!trendBuckets.length" class="mt-4 text-[13px] text-faint">
+              {{ emptyCopy }}
+            </p>
           </section>
 
           <section class="border-b-2 border-line p-4 sm:p-6">
@@ -557,14 +534,17 @@ const coverByAlbum = computed(() => {
 })
 
 const periodOptions = computed(() => [
-  { value: 7, label: t('stats.period7') },
-  { value: 30, label: t('stats.period30') },
-  { value: 90, label: t('stats.period90') },
+  { value: 7, label: t('stats.period7'), shortLabel: '7' },
+  { value: 30, label: t('stats.period30'), shortLabel: '30' },
+  { value: 90, label: t('stats.period90'), shortLabel: '90' },
+  { value: 180, label: t('stats.period180'), shortLabel: '180' },
+  { value: 365, label: t('stats.period365'), shortLabel: '365' },
+  { value: 0, label: t('stats.allTime'), shortLabel: 'All' },
 ])
 const selectedPeriodLabel = computed(
   () =>
     periodOptions.value.find((option) => option.value === days.value)?.label ||
-    t('stats.periodSummary', { days: days.value })
+    t('stats.allTime')
 )
 
 const playback = computed(() => stats.value.playback || {})
@@ -594,6 +574,18 @@ const period = computed(
       recent: null,
       weeks: null,
     }
+)
+// Only a missing period block may fall back to all-time. A present block for
+// another range must never be shown under the selected label.
+const rangeMismatch = computed(() => {
+  if (error.value) return false
+  const incoming = playback.value.period
+  if (!incoming) return false
+  const expected = days.value === 0 ? 'all' : 'days'
+  return Number(incoming.days) !== days.value || incoming.range !== expected
+})
+const emptyCopy = computed(() =>
+  period.value.total === 0 ? t('stats.emptyPeriod') : t('stats.empty')
 )
 const periodTotal = computed(
   () => Number(period.value.total ?? playback.value.total) || 0
@@ -671,10 +663,42 @@ const recentRows = computed(() =>
       parts: trackParts(row),
     }))
 )
-const weeks = computed(() => period.value.weeks ?? profile.value.weeks ?? [])
-const weekMax = computed(() =>
-  Math.max(1, ...weeks.value.map((week) => Number(week.count) || 0))
+const trendBuckets = computed(
+  () =>
+    period.value.trend?.buckets ??
+    period.value.weeks ??
+    profile.value.weeks ??
+    []
 )
+const trendGranularity = computed(
+  () => period.value.trend?.granularity ?? 'week'
+)
+const trendMax = computed(() =>
+  Math.max(1, ...trendBuckets.value.map((bucket) => Number(bucket.count) || 0))
+)
+const trendScopeLabel = computed(() => {
+  const granularity =
+    trendGranularity.value === 'month'
+      ? t('stats.trendMonthly')
+      : t('stats.trendWeekly')
+  return days.value === 0
+    ? `${t('stats.trendFullHistory')} · ${granularity}`
+    : granularity
+})
+
+function trendBucketLabel(bucket) {
+  if (trendGranularity.value === 'month') {
+    const stamp = new Date(`${String(bucket.start)}T00:00:00Z`)
+    if (Number.isFinite(stamp.getTime())) {
+      return new Intl.DateTimeFormat(locale.value, {
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(stamp)
+    }
+  }
+  return weekLabel(bucket.start, bucket.end, locale.value)
+}
 
 const SOURCE_LABELS = {
   downtify: 'stats.sourceDowntify',
@@ -697,9 +721,6 @@ function sourceRows(bySource) {
 const allSourceRows = computed(() =>
   sourceRows(period.value.by_source ?? profile.value.by_source)
 )
-const periodSourceRows = computed(() =>
-  sourceRows(period.value.by_source ?? profile.value.by_source)
-)
 
 function sourcePercent(count, total) {
   const denominator = Number(total) || 0
@@ -707,7 +728,7 @@ function sourcePercent(count, total) {
 }
 
 function weekPercent(count) {
-  return ((Number(count) || 0) / weekMax.value) * 100
+  return ((Number(count) || 0) / trendMax.value) * 100
 }
 
 function number(value) {

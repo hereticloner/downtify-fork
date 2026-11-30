@@ -19,28 +19,23 @@ beforeEach(async () => {
 })
 
 describe('Stats period', () => {
-  it('starts at 30 days and sends the selected period', async () => {
-    expect(stats.days.value).toBe(30)
+  it('starts at All time and sends every selected period', async () => {
+    expect(stats.days.value).toBe(0)
 
     await stats.load()
     expect(fixture.api.getStats).toHaveBeenLastCalledWith({
-      days: 30,
+      days: 0,
       scope: 'user',
     })
 
-    stats.days.value = 7
-    await stats.load()
-    expect(fixture.api.getStats).toHaveBeenLastCalledWith({
-      days: 7,
-      scope: 'user',
-    })
-
-    stats.days.value = 90
-    await stats.load()
-    expect(fixture.api.getStats).toHaveBeenLastCalledWith({
-      days: 90,
-      scope: 'user',
-    })
+    for (const days of [7, 30, 90, 180, 365]) {
+      stats.days.value = days
+      await stats.load()
+      expect(fixture.api.getStats).toHaveBeenLastCalledWith({
+        days,
+        scope: 'user',
+      })
+    }
   })
 
   it('loads an exact day in the background without blanking the page', async () => {
@@ -51,7 +46,7 @@ describe('Stats period', () => {
     await stats.load('2026-11-20', { background: true })
 
     expect(fixture.api.getStats).toHaveBeenCalledWith({
-      days: 30,
+      days: 0,
       scope: 'user',
       date: '2026-11-20',
     })
@@ -135,7 +130,7 @@ describe('Stats period', () => {
     await stats.loadPattern('hour', 14)
 
     expect(fixture.api.getStats).toHaveBeenCalledWith({
-      days: 30,
+      days: 0,
       scope: 'user',
       pattern: 'hour',
       bucket: 14,

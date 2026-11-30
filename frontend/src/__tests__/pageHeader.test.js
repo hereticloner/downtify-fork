@@ -83,7 +83,8 @@ vi.mock('/src/model/api', () => ({
               ],
             },
             period: {
-              days: 30,
+              days: 0,
+              range: 'all',
               total: 5,
               by_source: { downtify: 1, spotify: 0, lastfm: 4 },
             },
@@ -230,7 +231,7 @@ function expectPageHeader(html, title) {
 describe('StatsView', () => {
   afterEach(() => {
     try {
-      useStats().days.value = 30
+      useStats().days.value = 0
     } catch {
       // ignore
     }
@@ -242,7 +243,7 @@ describe('StatsView', () => {
     const html = await render(StatsView)
     expect(html).toMatch(/<h1[^>]*text-display[^>]*>yeet<\/h1>/)
     expect(html).toContain(t('stats.profileSubtitle'))
-    expect(html).toContain(t('stats.period30'))
+    expect(html).toContain(t('stats.allTime'))
   })
 
   it('splits a legacy summary-only top track in the masthead', async () => {
@@ -273,8 +274,8 @@ describe('StatsView', () => {
     expect(html).toMatch(/>8<\/div>/)
     expect(html).toMatch(/>5<\/div>/)
     expect(html).toContain(t('stats.totalPlays'))
-    expect(html).toContain(t('stats.period30'))
-    expect(html).not.toContain(t('stats.allTime'))
+    expect(html).toContain(t('stats.allTime'))
+    expect(html).not.toMatch(/aria-checked="true"[^>]*aria-label="30 days"/)
     expect(html).toContain(t('stats.sourceDowntify'))
     expect(html).toContain(t('stats.sourceLastfm'))
     expect(html).not.toContain(t('stats.sourceSpotify'))
@@ -305,10 +306,11 @@ describe('StatsView', () => {
     expect(html).toContain('Track')
     expect(html).toContain('Album')
     expect(html).toContain(t('stats.hoursMinutes', { hours: 1, minutes: 1 }))
-    expect(html).toContain(t('stats.periodSummary', { days: 30 }))
+    expect(html).toContain(t('stats.trendWeekly'))
     expect(html).toContain('data-source="lastfm"')
     expect(html).not.toContain('data-source="spotify"')
     expect(html).toMatch(/data-play-count[^>]*>5</)
+    expect(html).toContain(t('stats.trendFullHistory'))
   })
 
   it('renders only two source rows, with Downtify as the solid bar', async () => {
@@ -328,11 +330,10 @@ describe('StatsView', () => {
     expect(html).toContain(t('stats.sourceLastfm'))
   })
 
-  it('falls back to profile sources in the period-summary sidebar', () => {
+  it('keeps one selected-period source ledger, without the sidebar card', () => {
     const source = readView('StatsView.vue')
-    expect(source).toMatch(
-      /const periodSourceRows = computed\(\(\) =>\s*\n\s*sourceRows\(period\.value\.by_source \?\? profile\.value\.by_source\)/
-    )
+    expect(source).not.toContain('periodSourceRows')
+    expect(source).not.toMatch(/t\('stats\.periodSummary'/)
   })
 
   it('does not render hourly patterns, heatmap or legacy dashboard panels', async () => {
@@ -379,7 +380,8 @@ describe('StatsView', () => {
           ],
         },
         period: {
-          days: 30,
+          days: 0,
+          range: 'all',
           total: 0,
           by_source: { downtify: 0, spotify: 0, lastfm: 0 },
         },
@@ -413,6 +415,7 @@ describe('StatsView', () => {
     days.value = 7
     stats.value.playback.period = {
       days: 7,
+      range: 'days',
       total: 2,
       by_source: { downtify: 1, spotify: 0, lastfm: 1 },
       unique: { tracks: 2, artists: 2, albums: 2 },
@@ -454,13 +457,14 @@ describe('StatsView', () => {
     expect(html).not.toContain('Artist - Track')
     expect(html).not.toMatch(/>\s*Album\s*<\/h3>/)
     expect(html).toMatch(/data-play-count[^>]*>2</)
-    expect(html).not.toContain(t('stats.allTime'))
+    expect(html).not.toMatch(/aria-checked="true"[^>]*aria-label="All time"/)
     expect(html).toMatch(/<section[^>]*aria-label="7 days"/)
     expect(html).toContain(weekLabel('2026-11-21', '2026-11-27'))
 
     // An older payload without the new period lists falls back to all-time.
     stats.value.playback.period = {
       days: 7,
+      range: 'days',
       total: 2,
       by_source: { downtify: 1, spotify: 0, lastfm: 1 },
     }
@@ -478,7 +482,110 @@ describe('StatsView', () => {
     delete stats.value.playback.period
     const legacyHtml = await render(StatsView)
     expect(legacyHtml).toMatch(/stat-reveal[^>]*>\s*11\s*<\/div>/)
-    days.value = 30
+    days.value = 0
+  })
+
+  it('defaults to All time with six compact, fully labelled range options', async () => {
+    const StatsView = (await import('/src/views/StatsView.vue')).default
+    const { load } = useStats()
+    await load()
+
+    const html = await render(StatsView)
+
+    expect(html.match(/role="radio"/g)).toHaveLength(6)
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1)
+    for (const label of [
+      t('stats.period7'),
+      t('stats.period30'),
+      t('stats.period90'),
+      t('stats.period180'),
+      t('stats.period365'),
+      t('stats.allTime'),
+    ]) {
+      expect(html, label).toContain(`aria-label="${label}"`)
+    }
+    for (const short of ['7', '30', '90', '180', '365', 'All']) {
+      expect(html, short).toContain(`>${short}</span>`)
+    }
+  })
+
+  it('shows a retryable range error when the payload is for another range', async () => {
+    const StatsView = (await import('/src/views/StatsView.vue')).default
+    const { stats, days, load } = useStats()
+    await load()
+    days.value = 7
+    stats.value.playback.period = {
+      days: 30,
+      range: 'days',
+      total: 99,
+      by_source: { downtify: 1, spotify: 0, lastfm: 4 },
+    }
+
+    const html = await render(StatsView)
+
+    expect(html).toContain(t('stats.rangeMismatch'))
+    expect(html).toContain(t('stats.rangeMismatchHint'))
+    expect(html).toContain(t('common.retry'))
+    expect(html).not.toMatch(/>\s*99\s*<\/div>/)
+  })
+
+  it('renders all-time monthly trend buckets with month labels', async () => {
+    const StatsView = (await import('/src/views/StatsView.vue')).default
+    const { stats, load } = useStats()
+    await load()
+    stats.value.playback.period.trend = {
+      granularity: 'month',
+      buckets: [
+        { start: '2026-09-01', end: '2026-09-30', count: 4 },
+        { start: '2026-10-01', end: '2026-10-31', count: 7 },
+      ],
+    }
+
+    const html = await render(StatsView)
+
+    expect(html).toContain(t('stats.trendMonthly'))
+    expect(html).toContain(t('stats.trendFullHistory'))
+    expect(html).toContain('Sep 2026')
+    expect(html).toContain('Oct 2026')
+    expect(html).not.toContain(t('stats.trendWeekly'))
+  })
+
+  it('renders shared ranks instead of positional indexes', async () => {
+    const StatsView = (await import('/src/views/StatsView.vue')).default
+    const { stats, load } = useStats()
+    await load()
+    stats.value.playback.period.top_tracks = [
+      { summary: 'A - T', artist: 'A', title: 'T', count: 5, rank: 1 },
+      { summary: 'B - U', artist: 'B', title: 'U', count: 2, rank: 3 },
+    ]
+    stats.value.playback.period.top_artists = [
+      { artist: 'A', count: 5, rank: 1 },
+      { artist: 'B', count: 2, rank: 3 },
+    ]
+
+    const html = await render(StatsView)
+
+    expect(html.match(/>\s*03\s*<\/td>/g)).toHaveLength(1)
+    expect(html.match(/>\s*03\s*<\/span>/g)).toHaveLength(1)
+  })
+
+  it('distinguishes an empty period from an empty archive', async () => {
+    const StatsView = (await import('/src/views/StatsView.vue')).default
+    const { stats, load } = useStats()
+    await load()
+    Object.assign(stats.value.playback.period, {
+      total: 0,
+      top_tracks: [],
+      top_artists: [],
+      top_albums: [],
+      recent: [],
+      trend: { granularity: 'week', buckets: [] },
+    })
+
+    const html = await render(StatsView)
+
+    expect(html).toContain(t('stats.emptyPeriod'))
+    expect(html).not.toContain(t('stats.profileEmpty'))
   })
 })
 
@@ -615,12 +722,11 @@ describe('StatsView compact display scale', () => {
     }
   })
 
-  it('keeps the period total at the approved 30px role size', () => {
+  it('renders one selected-period total without the removed sidebar card', () => {
     const source = readView('StatsView.vue')
 
-    expect(source).toMatch(
-      /class="text-display mt-3 text-3xl leading-none font-bold tabular"[\s\S]{0,120}\{\{ number\(period\.total \?\? 0\) \}\}/
-    )
+    expect(source).toContain('value: number(periodTotal.value)')
+    expect(source).not.toMatch(/number\(period\.total \?\? 0\)/)
   })
 
   it('uses the approved compact classes and drops the oversized ones', () => {

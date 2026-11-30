@@ -7,8 +7,20 @@ import { describe, expect, it } from 'vitest'
  * registry, so a new file cannot escape the gate by forgetting to
  * register it in `src/i18n/index.js`. `en.js` is the reference: every
  * other locale must expose exactly the same key paths, and every value
- * must carry a real translation.
+ * must carry a real translation. The Stats range copy below is the one
+ * deliberate exception: it ships in English only and t() falls back.
  */
+
+const ENGLISH_ONLY = new Set([
+  'stats.emptyPeriod',
+  'stats.period180',
+  'stats.period365',
+  'stats.rangeMismatch',
+  'stats.rangeMismatchHint',
+  'stats.trendFullHistory',
+  'stats.trendMonthly',
+  'stats.trendWeekly',
+])
 
 const localeModules = import.meta.glob('../i18n/locales/*.js', {
   eager: true,
@@ -73,6 +85,7 @@ const reference = LOCALES.find((locale) => locale.code === REFERENCE)
 const referenceKeys = reference
   ? Object.keys(flatten(reference.messages)).sort()
   : []
+const parityKeys = referenceKeys.filter((key) => !ENGLISH_ONLY.has(key))
 
 describe('i18n locale files', () => {
   it('has an en.js reference locale', () => {
@@ -135,8 +148,9 @@ for (const { code, messages } of LOCALES) {
     const keys = Object.keys(flat).sort()
 
     it('has exactly the same keys as en.js', () => {
-      const missing = referenceKeys.filter((key) => !keys.includes(key))
-      const extra = keys.filter((key) => !referenceKeys.includes(key))
+      const expected = code === REFERENCE ? referenceKeys : parityKeys
+      const missing = expected.filter((key) => !keys.includes(key))
+      const extra = keys.filter((key) => !expected.includes(key))
 
       expect(
         missing,

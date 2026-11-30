@@ -13,7 +13,7 @@ const dayError = ref(false)
 const patternLoading = ref(false)
 const patternError = ref(false)
 const selectedPattern = ref(null)
-const days = ref(30)
+const days = ref(0)
 let requestSequence = 0
 
 function emptyPattern() {
