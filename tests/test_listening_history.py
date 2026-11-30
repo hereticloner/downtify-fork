@@ -257,6 +257,7 @@ def test_stats_are_user_scoped_and_sql_aggregated(tmp_path):
             'title': 'T',
             'album': '',
             'count': 1,
+            'rank': 1,
         }
     ]
     assert personal['daily'] == [{'date': today, 'count': 1}]
@@ -416,8 +417,15 @@ def test_all_time_profile_aggregates_are_canonical_and_user_scoped(tmp_path):
         'last_at': '2026-11-20T10:00:00Z',
         'unique': {'tracks': 2, 'artists': 1, 'albums': 1},
         'by_source': {'downtify': 0, 'spotify': 0, 'lastfm': 2},
-        'top_artists': [{'artist': 'Artist A', 'count': 2}],
-        'top_albums': [{'album': 'Album A', 'artist': 'Artist A', 'count': 2}],
+        'top_artists': [{'artist': 'Artist A', 'count': 2, 'rank': 1}],
+        'top_albums': [
+            {
+                'album': 'Album A',
+                'artist': 'Artist A',
+                'count': 2,
+                'rank': 1,
+            }
+        ],
         'weeks': data['profile']['weeks'],
     }
     assert len(data['profile']['weeks']) == 4
@@ -427,6 +435,7 @@ def test_all_time_profile_aggregates_are_canonical_and_user_scoped(tmp_path):
         'title': 'Track A',
         'album': 'Album A',
         'count': 1,
+        'rank': 1,
     }
     assert data['recent'][0] == {
         'at': '2026-11-20T10:00:00Z',
@@ -483,8 +492,8 @@ def test_profile_top_albums_keep_artists_separate(tmp_path):
         )
 
     assert store.stats(user_id=1)['profile']['top_albums'] == [
-        {'album': 'Same Album', 'artist': 'Artist A', 'count': 1},
-        {'album': 'Same Album', 'artist': 'Artist B', 'count': 1},
+        {'album': 'Same Album', 'artist': 'Artist A', 'count': 1, 'rank': 1},
+        {'album': 'Same Album', 'artist': 'Artist B', 'count': 1, 'rank': 1},
     ]
 
 
@@ -753,7 +762,7 @@ def test_pattern_detail_matches_hour_bar_and_uses_canonical_sources(tmp_path):
     assert detail['total'] == stats['patterns']['by_hour'][14] == 2
     assert detail['by_source'] == {'downtify': 0, 'spotify': 0, 'lastfm': 2}
     assert len(detail['top_tracks']) == 2
-    assert detail['top_artists'] == [{'artist': 'A', 'count': 2}]
+    assert detail['top_artists'] == [{'artist': 'A', 'count': 2, 'rank': 1}]
     assert len(detail['recent']) == 2
     assert detail['truncated'] is False
 

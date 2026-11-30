@@ -260,10 +260,10 @@ def test_stats_exposes_all_time_listening_profile(client):
         'lastfm': 2,
     }
     assert playback['profile']['top_artists'] == [
-        {'artist': 'Artist A', 'count': 2}
+        {'artist': 'Artist A', 'count': 2, 'rank': 1}
     ]
     assert playback['profile']['top_albums'] == [
-        {'album': 'Album A', 'artist': 'Artist A', 'count': 2}
+        {'album': 'Album A', 'artist': 'Artist A', 'count': 2, 'rank': 1}
     ]
     assert len(playback['profile']['weeks']) == 4
     assert playback['top_tracks'][0]['artist'] == 'Artist A'

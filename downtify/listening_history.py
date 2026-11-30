@@ -8,7 +8,7 @@ import sqlite3
 import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from . import lastfm_history, spotify_history, stats_window
 from .sqlite_utils import connect_sqlite
@@ -27,13 +27,68 @@ def source_priority(source: str) -> int:
     return _SOURCE_PRIORITY[source]
 
 
-def normalize_match_key(artist: str, title: str) -> str:
-    def clean(value: str) -> str:
-        return ' '.join(
-            unicodedata.normalize('NFKC', value).casefold().split()
-        )
+def _clean(value: str) -> str:
+    return ' '.join(unicodedata.normalize('NFKC', value).casefold().split())
 
-    return f'{clean(artist)}|{clean(title)}'
+
+def normalize_match_key(artist: str, title: str) -> str:
+    return f'{_clean(artist)}|{_clean(title)}'
+
+
+_TRACK_IDENTITY = (
+    "stats_norm(artist) || '|' || stats_norm(title) || '|' || "
+    'stats_norm(album)'
+)
+_ARTIST_IDENTITY = 'stats_norm(artist)'
+_ALBUM_IDENTITY = "stats_norm(album) || '|' || stats_norm(artist)"
+_SUMMARY_SQL = (
+    "CASE WHEN artist != '' AND title != '' "
+    "THEN artist || ' - ' || title "
+    "WHEN title != '' THEN title ELSE artist END"
+)
+
+
+def _ranked_top_lists(
+    conn: sqlite3.Connection, from_sql: str, args: Sequence[Any]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Canonical top lists: normalized identity, COUNT(*) and SQLite RANK()."""
+    tracks_query = (
+        f'WITH grouped AS (SELECT {_TRACK_IDENTITY} AS identity, '
+        'MAX(artist) AS artist, MAX(title) AS title, MAX(album) AS album, '
+        f'COUNT(*) AS count {from_sql} '
+        "GROUP BY identity HAVING MAX(artist) != '' OR MAX(title) != ''), "
+        'ranked AS (SELECT *, RANK() OVER (ORDER BY count DESC) AS rank '
+        f'FROM grouped) SELECT {_SUMMARY_SQL} AS summary, artist, title, '
+        'album, count, rank FROM ranked ORDER BY count DESC, summary LIMIT 10'
+    )
+    artists_query = (
+        f'WITH grouped AS (SELECT {_ARTIST_IDENTITY} AS identity, '
+        'MAX(artist) AS artist, COUNT(*) AS count '
+        f"{from_sql} AND artist != '' "
+        'GROUP BY identity), '
+        'ranked AS (SELECT *, RANK() OVER (ORDER BY count DESC) AS rank '
+        'FROM grouped) SELECT artist, count, rank FROM ranked '
+        'ORDER BY count DESC, artist LIMIT 10'
+    )
+    albums_query = (
+        f'WITH grouped AS (SELECT {_ALBUM_IDENTITY} AS identity, '
+        'MAX(album) AS album, MAX(artist) AS artist, COUNT(*) AS count '
+        f"{from_sql} AND album != '' "
+        'GROUP BY identity), '
+        'ranked AS (SELECT *, RANK() OVER (ORDER BY count DESC) AS rank '
+        'FROM grouped) SELECT album, artist, count, rank FROM ranked '
+        'ORDER BY count DESC, album, artist LIMIT 8'
+    )
+    result = []
+    for query in (tracks_query, artists_query, albums_query):
+        rows: list[dict[str, Any]] = []
+        for row in conn.execute(query, args).fetchall():
+            item = dict(row)
+            item['count'] = int(item['count'])
+            item['rank'] = int(item['rank'])
+            rows.append(item)
+        result.append(rows)
+    return result[0], result[1], result[2]
 
 
 def _parse_time(value: str) -> datetime:
@@ -128,7 +183,9 @@ class ListeningStore:
             )
 
     def _connect(self) -> sqlite3.Connection:
-        return connect_sqlite(self._path, row_factory=True)
+        conn = connect_sqlite(self._path, row_factory=True)
+        conn.create_function('stats_norm', 1, _clean, deterministic=True)
+        return conn
 
     def link_or_create(
         self,
@@ -422,49 +479,9 @@ class ListeningStore:
                     f'SELECT COUNT(*) FROM listening_events {where}', args
                 ).fetchone()[0]
             )
-            top_tracks = [
-                {
-                    'summary': row['summary'],
-                    'artist': row['artist'],
-                    'title': row['title'],
-                    'album': row['album'],
-                    'count': int(row['count']),
-                }
-                for row in conn.execute(
-                    f'SELECT {summary_sql} AS summary, MAX(artist) AS artist, '
-                    'MAX(title) AS title, MAX(album) AS album, '
-                    'COUNT(*) AS count '
-                    f'FROM listening_events {where} '
-                    "GROUP BY summary HAVING summary != '' "
-                    'ORDER BY count DESC, summary LIMIT 10',
-                    args,
-                ).fetchall()
-            ]
-            top_artists = [
-                {'artist': row['artist'], 'count': int(row['count'])}
-                for row in conn.execute(
-                    'SELECT artist, COUNT(*) AS count '
-                    f'FROM listening_events {where}'
-                    + " AND artist != ''"
-                    + ' GROUP BY artist ORDER BY count DESC, artist LIMIT 10',
-                    args,
-                ).fetchall()
-            ]
-            top_albums = [
-                {
-                    'album': row['album'],
-                    'artist': row['artist'],
-                    'count': int(row['count']),
-                }
-                for row in conn.execute(
-                    'SELECT album, artist, COUNT(*) AS count '
-                    f'FROM listening_events {where}'
-                    + " AND album != ''"
-                    + ' GROUP BY album, artist ORDER BY count DESC, album, artist '
-                    'LIMIT 8',
-                    args,
-                ).fetchall()
-            ]
+            top_tracks, top_artists, top_albums = _ranked_top_lists(
+                conn, f'FROM listening_events {where}', args
+            )
             profile_unique = conn.execute(
                 'SELECT '
                 "COUNT(DISTINCT CASE WHEN match_key != '|' THEN match_key END) "
@@ -565,48 +582,9 @@ class ListeningStore:
                 f'{period_from}',
                 period_args,
             ).fetchone()
-            period_top_tracks = [
-                {
-                    'summary': row['summary'],
-                    'artist': row['artist'],
-                    'title': row['title'],
-                    'album': row['album'],
-                    'count': int(row['count']),
-                }
-                for row in conn.execute(
-                    f'SELECT {summary_sql} AS summary, MAX(artist) AS artist, '
-                    'MAX(title) AS title, MAX(album) AS album, '
-                    'COUNT(*) AS count '
-                    f"{period_from} GROUP BY summary HAVING summary != '' "
-                    'ORDER BY count DESC, summary LIMIT 10',
-                    period_args,
-                ).fetchall()
-            ]
-            period_top_artists = [
-                {'artist': row['artist'], 'count': int(row['count'])}
-                for row in conn.execute(
-                    'SELECT artist, COUNT(*) AS count '
-                    f'{period_from}'
-                    + " AND artist != ''"
-                    + ' GROUP BY artist ORDER BY count DESC, artist LIMIT 10',
-                    period_args,
-                ).fetchall()
-            ]
-            period_top_albums = [
-                {
-                    'album': row['album'],
-                    'artist': row['artist'],
-                    'count': int(row['count']),
-                }
-                for row in conn.execute(
-                    'SELECT album, artist, COUNT(*) AS count '
-                    f'{period_from}'
-                    + " AND album != ''"
-                    + ' GROUP BY album, artist ORDER BY count DESC, album, '
-                    'artist LIMIT 8',
-                    period_args,
-                ).fetchall()
-            ]
+            period_top_tracks, period_top_artists, period_top_albums = (
+                _ranked_top_lists(conn, period_from, period_args)
+            )
             period_recent = [
                 {
                     'at': row['played_at'],
@@ -856,25 +834,49 @@ class ListeningStore:
             ):
                 if row['source'] in by_source:
                     by_source[row['source']] = int(row['count'])
-            top_tracks = [
-                {'summary': row['summary'], 'count': int(row['count'])}
-                for row in conn.execute(
-                    f'SELECT {summary_sql} AS summary, COUNT(*) AS count '
-                    f'FROM listening_events {bucket_where} '
-                    "GROUP BY summary HAVING summary != '' "
-                    'ORDER BY count DESC, summary LIMIT ?',
-                    (*bucket_args, max(1, min(int(top_limit), 20))),
-                ).fetchall()
-            ]
-            top_artists = [
-                {'artist': row['artist'], 'count': int(row['count'])}
-                for row in conn.execute(
-                    f'SELECT artist, COUNT(*) AS count FROM listening_events '
-                    f"{bucket_where} AND artist != '' "
-                    'GROUP BY artist ORDER BY count DESC, artist LIMIT ?',
-                    (*bucket_args, max(1, min(int(top_limit), 20))),
-                ).fetchall()
-            ]
+            limit = max(1, min(int(top_limit), 20))
+            tracks_query = (
+                f'WITH grouped AS (SELECT {_TRACK_IDENTITY} AS identity, '
+                'MAX(artist) AS artist, MAX(title) AS title, '
+                'MAX(album) AS album, COUNT(*) AS count '
+                f'FROM listening_events {bucket_where} '
+                "GROUP BY identity HAVING MAX(artist) != '' "
+                "OR MAX(title) != ''), "
+                'ranked AS (SELECT *, RANK() OVER (ORDER BY count DESC) '
+                f'AS rank FROM grouped) SELECT {_SUMMARY_SQL} AS summary, '
+                'artist, title, album, count, rank FROM ranked '
+                'ORDER BY count DESC, summary LIMIT ?'
+            )
+            artists_query = (
+                f'WITH grouped AS (SELECT {_ARTIST_IDENTITY} AS identity, '
+                'MAX(artist) AS artist, COUNT(*) AS count '
+                f"FROM listening_events {bucket_where} AND artist != '' "
+                'GROUP BY identity), '
+                'ranked AS (SELECT *, RANK() OVER (ORDER BY count DESC) '
+                'AS rank FROM grouped) SELECT artist, count, rank '
+                'FROM ranked ORDER BY count DESC, artist LIMIT ?'
+            )
+            top_tracks = []
+            for row in conn.execute(
+                tracks_query, (*bucket_args, limit)
+            ).fetchall():
+                top_tracks.append({
+                    'summary': row['summary'],
+                    'artist': row['artist'],
+                    'title': row['title'],
+                    'album': row['album'],
+                    'count': int(row['count']),
+                    'rank': int(row['rank']),
+                })
+            top_artists = []
+            for row in conn.execute(
+                artists_query, (*bucket_args, limit)
+            ).fetchall():
+                top_artists.append({
+                    'artist': row['artist'],
+                    'count': int(row['count']),
+                    'rank': int(row['rank']),
+                })
             recent = [
                 {
                     'at': row['played_at'],

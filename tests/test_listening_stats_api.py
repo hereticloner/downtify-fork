@@ -104,10 +104,15 @@ def test_stats_period_aggregates_selected_window(tmp_path):
     }
     assert seven['period']['top_tracks'][0]['title'] == 'Recent Track'
     assert seven['period']['top_artists'] == [
-        {'artist': 'Recent Artist', 'count': 1}
+        {'artist': 'Recent Artist', 'count': 1, 'rank': 1}
     ]
     assert seven['period']['top_albums'] == [
-        {'album': 'Recent Album', 'artist': 'Recent Artist', 'count': 1}
+        {
+            'album': 'Recent Album',
+            'artist': 'Recent Artist',
+            'count': 1,
+            'rank': 1,
+        }
     ]
     assert [row['title'] for row in seven['period']['recent']] == [
         'Recent Track'
@@ -332,6 +337,107 @@ def test_pattern_detail_all_time_covers_full_history(tmp_path):
     assert all_time['by_source']['lastfm'] == 1
     assert all_time['by_source']['spotify'] == 0
     assert all_time['recent'][0]['date'] == old.isoformat()
+
+
+def test_top_lists_rank_canonical_identity_and_ties(tmp_path):
+    store = ListeningStore(tmp_path / 'activity.db')
+    today = datetime.now(timezone.utc).date()
+    plays = (
+        ('downtify', 'd1', 'Artist', 'Song', 'Alpha', 10),
+        ('downtify', 'd2', 'artist', 'song', 'Alpha', 11),
+        ('downtify', 'd3', 'Artist', 'Song', 'Beta', 12),
+        ('lastfm', 'l1', 'Other', 'Tune', 'Gamma', 13),
+        ('lastfm', 'l2', 'Other', 'Tune', 'Gamma', 14),
+        ('spotify', 's1', 'Spotify', 'Only', 'None', 15),
+    )
+    for source, key, artist, title, album, hour in plays:
+        store.link_or_create(
+            user_id=1,
+            source=source,
+            source_key=key,
+            played_at=f'{today.isoformat()}T{hour:02d}:00:00Z',
+            artist=artist,
+            title=title,
+            album=album,
+        )
+
+    stats = store.stats(user_id=1, days=0)
+    for tracks, artists, albums in (
+        (
+            stats['top_tracks'],
+            stats['profile']['top_artists'],
+            stats['profile']['top_albums'],
+        ),
+        (
+            stats['period']['top_tracks'],
+            stats['period']['top_artists'],
+            stats['period']['top_albums'],
+        ),
+    ):
+        # Case variants of artist+title in one album merge into one track;
+        # the same artist+title under a different album stays a separate row.
+        assert [(row['count'], row['rank']) for row in tracks] == [
+            (2, 1),
+            (2, 1),
+            (1, 3),
+        ]
+        alpha_songs = [
+            row
+            for row in tracks
+            if row['album'] == 'Alpha' and row['title'].casefold() == 'song'
+        ]
+        assert len(alpha_songs) == 1
+        assert alpha_songs[0]['count'] == 2
+        song_albums = sorted({
+            row['album'] for row in tracks if row['title'].casefold() == 'song'
+        })
+        assert song_albums == ['Alpha', 'Beta']
+
+        # Artists group case-insensitively; equal counts share a rank.
+        assert [(row['count'], row['rank']) for row in artists] == [
+            (3, 1),
+            (2, 2),
+        ]
+        assert [(row['count'], row['rank']) for row in albums] == [
+            (2, 1),
+            (2, 1),
+            (1, 3),
+        ]
+        assert not any(row.get('title') == 'Only' for row in tracks)
+
+
+def test_pattern_detail_top_lists_rank_canonical_identity(tmp_path):
+    store = ListeningStore(tmp_path / 'activity.db')
+    today = datetime.now(timezone.utc).date()
+    plays = (
+        ('a', 'Artist', 'Song', 'Alpha', 1),
+        ('b', 'artist', 'song', 'Alpha', 59),
+        ('c', 'Other', 'Tune', 'Beta', 20),
+        ('d', 'Third', 'Verse', 'Gamma', 40),
+    )
+    for key, artist, title, album, minute in plays:
+        store.link_or_create(
+            user_id=1,
+            source='downtify',
+            source_key=key,
+            played_at=f'{today.isoformat()}T20:{minute:02d}:00Z',
+            artist=artist,
+            title=title,
+            album=album,
+        )
+
+    detail = store.pattern_detail(1, 0, 'hour', 20)
+    assert [(row['count'], row['rank']) for row in detail['top_tracks']] == [
+        (2, 1),
+        (1, 2),
+        (1, 2),
+    ]
+    assert [(row['count'], row['rank']) for row in detail['top_artists']] == [
+        (2, 1),
+        (1, 2),
+        (1, 2),
+    ]
+    assert detail['top_tracks'][0]['album'] == 'Alpha'
 
 
 def test_lastfm_loved_and_mbid_counts_follow_all_time_window(tmp_path):
