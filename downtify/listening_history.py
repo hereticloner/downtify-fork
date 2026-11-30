@@ -470,6 +470,18 @@ class ListeningStore:
                     (*args, cutoff),
                 ).fetchall()
             ]
+            # Period weeks need their own daily counts: the retained
+            # heatmap window starts a day later than a 365-day period.
+            period_daily_counts: dict[str, int] = {}
+            if window_start is not None:
+                period_daily_counts = {
+                    row['day']: int(row['count'])
+                    for row in conn.execute(
+                        'SELECT date(played_at) AS day, COUNT(*) AS count '
+                        f'{period_from} GROUP BY day',
+                        period_args,
+                    ).fetchall()
+                }
             recent = [
                 {
                     'at': row['played_at'],
@@ -664,7 +676,7 @@ class ListeningStore:
                     'start': start.isoformat(),
                     'end': end.isoformat(),
                     'count': sum(
-                        daily_counts.get(
+                        period_daily_counts.get(
                             (start + timedelta(days=offset)).isoformat(), 0
                         )
                         for offset in range((end - start).days + 1)

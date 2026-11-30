@@ -199,6 +199,10 @@ def test_stats_endpoint_accepts_six_ranges_and_all_time(client):
     assert (today - timedelta(days=364)).isoformat() in {
         row['date'] for row in three_sixty_five['period']['recent']
     }
+    assert (
+        sum(week['count'] for week in three_sixty_five['period']['weeks'])
+        == three_sixty_five['period']['total']
+    )
     assert 'spotify-only' not in {
         row['title'] for row in all_time['period']['recent']
     }

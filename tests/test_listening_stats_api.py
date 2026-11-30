@@ -221,6 +221,10 @@ def test_stats_period_supports_all_six_ranges_and_all_time(tmp_path):
         row['title'] for row in finite['period']['top_tracks']
     }
     assert len(finite['period']['weeks']) == 53
+    assert (
+        sum(week['count'] for week in finite['period']['weeks'])
+        == finite['period']['total']
+    )
 
     all_time = store.stats(user_id=1, days=0)
     assert all_time['period']['total'] == all_time['total'] == 6
