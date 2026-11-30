@@ -176,8 +176,19 @@ async function render(component, props, slots) {
   const app = createSSRApp({ render: () => h(component, props, slots) })
   app.component('RouterLink', {
     props: { to: { type: [String, Object], default: null } },
-    setup(_, { slots: inner }) {
-      return () => h('a', {}, inner.default ? inner.default() : [])
+    setup(props, { slots: inner }) {
+      const route = props.to || {}
+      const query = route.query || {}
+      return () =>
+        h(
+          'a',
+          {
+            'data-route': String(route.name || ''),
+            'data-artist': String(query.artist || ''),
+            'data-title': String(query.title ?? query.name ?? ''),
+          },
+          inner.default ? inner.default() : []
+        )
     },
   })
   const ctx = {}
@@ -695,6 +706,81 @@ describe('StatsView top album covers', () => {
 
     expect(source).toMatch(/if \(!library\.albumsComplete\.value\)/)
     expect(source).toMatch(/library\.ensureAlbums\(\)\.catch\(/)
+  })
+})
+
+describe('StatsView track artwork and navigation', () => {
+  beforeEach(() => {
+    libraryMock.albums.value = [
+      {
+        artist: 'Artist',
+        title: 'Album',
+        cover: '/cover?file=Artist%20-%20Album.jpg',
+      },
+    ]
+    libraryMock.albumsComplete.value = true
+    libraryMock.ensureAlbums.mockReset()
+    libraryMock.ensureAlbums.mockImplementation(() => Promise.resolve())
+  })
+
+  async function renderStats(mutate) {
+    const StatsView = (await import('/src/views/StatsView.vue')).default
+    const { stats, load } = useStats()
+    await load()
+    if (mutate) mutate(stats.value.playback)
+    return render(StatsView)
+  }
+
+  it('shows the album cover beside the top track, top rows and recent plays', async () => {
+    const html = await renderStats()
+
+    const count = html.split('/cover?file=Artist%20-%20Album.jpg').length - 1
+    // Hero, top-track row, recent-play row, and the top-album tile.
+    expect(count).toBeGreaterThanOrEqual(4)
+    expect(html).toMatch(/<img[^>]*alt="Album"/)
+  })
+
+  it('links album tiles and track rows to the Album page', async () => {
+    const html = await renderStats()
+
+    const albumLinks = html.match(
+      /<a data-route="Album" data-artist="Artist" data-title="Album"/g
+    )
+    expect(albumLinks?.length || 0).toBeGreaterThanOrEqual(3)
+  })
+
+  it('falls back to the Artist page for a track with no album', async () => {
+    const html = await renderStats((playback) => {
+      playback.period = {
+        days: 0,
+        range: 'all',
+        total: 1,
+        by_source: { downtify: 1, spotify: 0, lastfm: 0 },
+        top_tracks: [{ artist: 'Solo', title: 'Single', album: '', count: 1 }],
+        recent: [
+          {
+            at: '2026-11-26T21:15:00+00:00',
+            date: '2026-11-26',
+            artist: 'Solo',
+            title: 'Single',
+            album: '',
+            source: 'downtify',
+          },
+        ],
+      }
+    })
+
+    expect(html).toContain(
+      '<a data-route="Artist" data-artist data-title="Solo"'
+    )
+  })
+
+  it('keeps the letter fallback when the library has no matching album', async () => {
+    libraryMock.albums.value = []
+    const html = await renderStats()
+
+    expect(html).not.toContain('/cover?file=')
+    expect(html).toContain('cover-parallax')
   })
 })
 

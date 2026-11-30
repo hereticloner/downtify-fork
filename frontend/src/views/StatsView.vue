@@ -72,22 +72,38 @@
               <h2 class="eyebrow">{{ t('stats.topTrack') }}</h2>
               <span class="mono text-faint">#01</span>
             </div>
-            <div v-if="topTrack">
-              <p class="text-display text-[20px] leading-tight font-bold">
-                {{ topTrack.parts.title || topTrack.summary }}
-              </p>
-              <p class="mt-1 truncate text-[13px] text-muted">
-                {{ topTrack.parts.artist }}
-                <span v-if="topTrack.parts.album">
-                  · {{ topTrack.parts.album }}
-                </span>
-              </p>
-              <p
-                class="text-display mt-4 text-[24px] leading-none font-bold tabular"
-              >
-                {{ number(topTrack.count) }}
-                <span class="eyebrow ml-2">{{ t('stats.plays') }}</span>
-              </p>
+            <div v-if="topTrack" class="flex min-w-0 items-center gap-4">
+              <CoverArt
+                :src="rowCover(topTrack)"
+                :name="topTrack.parts.album || topTrack.parts.title"
+                :letter-size="18"
+                class="size-16 shrink-0"
+              />
+              <div class="min-w-0">
+                <RouterLink
+                  v-if="trackRoute(topTrack)"
+                  :to="trackRoute(topTrack)"
+                  class="block transition-colors duration-100 hover:text-accent"
+                >
+                  <p
+                    class="text-display truncate text-[20px] leading-tight font-bold"
+                  >
+                    {{ topTrack.parts.title || topTrack.summary }}
+                  </p>
+                  <p class="mt-1 truncate text-[13px] text-muted">
+                    {{ topTrack.parts.artist }}
+                    <span v-if="topTrack.parts.album">
+                      · {{ topTrack.parts.album }}
+                    </span>
+                  </p>
+                </RouterLink>
+                <p
+                  class="text-display mt-4 text-[24px] leading-none font-bold tabular"
+                >
+                  {{ number(topTrack.count) }}
+                  <span class="eyebrow ml-2">{{ t('stats.plays') }}</span>
+                </p>
+              </div>
             </div>
             <p v-else class="text-[13px] text-faint">{{ emptyCopy }}</p>
           </div>
@@ -178,7 +194,7 @@
                       scope="col"
                       class="w-14 border-r-2 border-line px-2 py-2 text-center"
                     >
-                      {{ t('stats.initials') }}
+                      {{ t('stats.album') }}
                     </th>
                     <th scope="col" class="border-r-2 border-line px-3 py-2">
                       {{ t('stats.track') }}
@@ -201,16 +217,24 @@
                     class="border-b border-line-2 last:border-b-0"
                   >
                     <td class="border-r-2 border-line p-2">
-                      <div
-                        class="flex size-8 items-center justify-center border border-line bg-surface-2 font-technical-data-sm text-technical-data-sm"
-                      >
-                        {{ initials(row.parts.artist || row.parts.title) }}
-                      </div>
+                      <CoverArt
+                        :src="rowCover(row)"
+                        :name="row.parts.album || row.parts.title"
+                        :letter-size="9"
+                        class="size-8"
+                      />
                     </td>
                     <td
                       class="max-w-72 truncate border-r-2 border-line px-3 py-2 text-[13px]"
                     >
-                      {{ row.parts.title || row.summary }}
+                      <RouterLink
+                        v-if="trackRoute(row)"
+                        :to="trackRoute(row)"
+                        class="transition-colors duration-100 hover:text-accent"
+                      >
+                        {{ row.parts.title || row.summary }}
+                      </RouterLink>
+                      <span v-else>{{ row.parts.title || row.summary }}</span>
                     </td>
                     <td
                       class="max-w-44 truncate border-r-2 border-line px-3 py-2 text-[13px] text-muted"
@@ -288,10 +312,14 @@
               v-if="topAlbums.length"
               class="grid grid-cols-2 lg:grid-cols-4"
             >
-              <article
+              <RouterLink
                 v-for="row in topAlbums"
                 :key="`${row.artist}-${row.album}`"
-                class="min-w-0 border-b-2 border-r-2 border-line p-3 last:border-r-0 lg:[&:nth-child(4n)]:border-r-0"
+                :to="{
+                  name: 'Album',
+                  query: { artist: row.artist, title: row.album },
+                }"
+                class="block min-w-0 border-b-2 border-r-2 border-line p-3 transition-colors duration-100 last:border-r-0 hover:bg-surface-2 lg:[&:nth-child(4n)]:border-r-0"
               >
                 <CoverArt
                   :src="row.cover"
@@ -306,7 +334,7 @@
                 <p class="mono mt-2 text-faint">
                   {{ number(row.count) }} {{ t('stats.plays') }}
                 </p>
-              </article>
+              </RouterLink>
             </div>
             <p v-else class="p-4 text-[13px] text-faint">
               {{ emptyCopy }}
@@ -372,9 +400,26 @@
                       {{ String(row.rank ?? index + 1).padStart(2, '0') }}
                     </td>
                     <td
-                      class="max-w-64 truncate border-r-2 border-line px-3 py-2 font-bold"
+                      class="max-w-64 border-r-2 border-line px-3 py-2 font-bold"
                     >
-                      {{ row.parts.title || row.summary }}
+                      <div class="flex min-w-0 items-center gap-2">
+                        <CoverArt
+                          :src="rowCover(row)"
+                          :name="row.parts.album || row.parts.title"
+                          :letter-size="9"
+                          class="size-9 shrink-0"
+                        />
+                        <RouterLink
+                          v-if="trackRoute(row)"
+                          :to="trackRoute(row)"
+                          class="truncate transition-colors duration-100 hover:text-accent"
+                        >
+                          {{ row.parts.title || row.summary }}
+                        </RouterLink>
+                        <span v-else class="truncate">
+                          {{ row.parts.title || row.summary }}
+                        </span>
+                      </div>
                     </td>
                     <td
                       class="max-w-40 truncate border-r-2 border-line px-3 py-2 text-muted"
@@ -532,6 +577,36 @@ const coverByAlbum = computed(() => {
   }
   return map
 })
+
+// Track rows group by artist + album + title; the album index holds the art,
+// so a row without a matching downloaded album keeps CoverArt's letter tile.
+function partsOf(row) {
+  return (
+    row.parts || {
+      artist: row.artist || '',
+      title: row.title || '',
+      album: row.album || '',
+    }
+  )
+}
+
+function rowCover(row) {
+  const parts = partsOf(row)
+  if (!parts.album) return ''
+  return coverByAlbum.value.get(albumKey(parts.artist, parts.album)) || ''
+}
+
+function trackRoute(row) {
+  const parts = partsOf(row)
+  if (parts.album) {
+    return {
+      name: 'Album',
+      query: { artist: parts.artist, title: parts.album },
+    }
+  }
+  if (parts.artist) return { name: 'Artist', query: { name: parts.artist } }
+  return null
+}
 
 const periodOptions = computed(() => [
   { value: 7, label: t('stats.period7'), shortLabel: '7' },
