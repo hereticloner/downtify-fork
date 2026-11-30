@@ -3,7 +3,7 @@
     class="grid border-b-2 border-line sm:grid-cols-[96px_minmax(0,1fr)_auto]"
   >
     <CoverArt
-      :src="item.track.cover"
+      :src="item.track.cover || coverURL(item.track.file)"
       :name="item.track.album || item.track.title"
       :letter-size="12"
       class="aspect-square border-r-2 border-line"
@@ -47,6 +47,7 @@ import CoverArt from '/src/components/ui/CoverArt.vue'
 import UiButton from '/src/components/ui/UiButton.vue'
 import UiProgress from '/src/components/ui/UiProgress.vue'
 import { formatDuration } from '/src/lib/format'
+import { coverURL } from '/src/lib/paths'
 import { useI18n } from '/src/i18n'
 
 const props = defineProps({ item: { type: Object, required: true } })
