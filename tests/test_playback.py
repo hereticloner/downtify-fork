@@ -175,6 +175,10 @@ def test_summary_respects_period(tmp_path):
 
     assert store.summary(1, days=7)['seconds'] == 0
     assert store.summary(1, days=30)['plays'] == 1
+    assert store.summary(1, days=180)['seconds'] == 0
+    assert store.summary(1, days=365)['seconds'] == 0
+    assert store.summary(1, days=0)['seconds'] == 99
+    assert store.summary(1, days=0)['plays'] == 2
 
 
 def test_positions_and_forget_user(tmp_path):

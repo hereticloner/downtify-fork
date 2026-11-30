@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from . import stats_window
 from .sqlite_utils import connect_sqlite
 
 
@@ -367,19 +368,18 @@ class PlaybackStore:
         )
 
     def summary(self, user_id: int, days: int = 30) -> dict[str, Any]:
-        window = max(1, int(days or 30))
-        cutoff = (
-            (datetime.now(timezone.utc) - timedelta(days=window - 1))
-            .date()
-            .isoformat()
-        )
+        window = stats_window.resolve_stats_days(days)
+        start, _end = stats_window.stats_window_bounds(window)
         with self._connect() as conn:
-            if user_id:
+            if start is None:
+                where = 'WHERE user_id=?' if user_id else ''
+                args: tuple[Any, ...] = (user_id,) if user_id else ()
+            elif user_id:
                 where = 'WHERE user_id=? AND day>=?'
-                args = (user_id, cutoff)
+                args = (user_id, start.isoformat())
             else:
                 where = 'WHERE day>=?'
-                args = (cutoff,)
+                args = (start.isoformat(),)
             row = conn.execute(
                 'SELECT COALESCE(SUM(seconds), 0) AS seconds, '
                 'COALESCE(SUM(plays), 0) AS plays, '

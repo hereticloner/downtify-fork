@@ -13,6 +13,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 
+from . import stats_window
 from .activity import RETENTION_DAYS
 
 #: How many mirrored Spotify plays one response carries. The store keeps
@@ -341,7 +342,7 @@ def build_stats(
     queue, so the page can answer "what did I play, and from where".
     """
 
-    window = days if days in {7, 30, 90} else 30
+    window = stats_window.resolve_stats_days(days)
     downloads = (
         _activity_kinds(activity, 'download', user_id=user_id)
         if activity is not None
@@ -418,6 +419,7 @@ def build_stats(
         listening_stats.get('period') if listening_stats is not None else None
     ) or {
         'days': window,
+        'range': stats_window.stats_range_name(window),
         'total': playback_total,
         'by_source': profile.get(
             'by_source',

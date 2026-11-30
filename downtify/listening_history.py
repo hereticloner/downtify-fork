@@ -6,11 +6,11 @@ import asyncio
 import json
 import sqlite3
 import unicodedata
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from . import lastfm_history, spotify_history
+from . import lastfm_history, spotify_history, stats_window
 from .sqlite_utils import connect_sqlite
 
 _SOURCE_PRIORITY = {'downtify': 0, 'lastfm': 1, 'spotify': 2}
@@ -369,12 +369,24 @@ class ListeningStore:
         cutoff = (
             datetime.now(timezone.utc).date() - timedelta(days=363)
         ).isoformat()
-        window = days if days in {7, 30, 90} else 30
+        window = stats_window.resolve_stats_days(days)
         today = datetime.now(timezone.utc).date()
-        window_start = (today - timedelta(days=window - 1)).isoformat()
-        window_end = today.isoformat()
-        period_where = f'{where} AND '
-        period_args: tuple[Any, ...] = (*args, window_start, window_end)
+        window_start, window_end = stats_window.stats_window_bounds(
+            window, today
+        )
+        if window_start is None:
+            period_where = where
+            period_range_sql = ''
+            period_args: tuple[Any, ...] = tuple(args)
+        else:
+            period_where = f'{where} AND '
+            period_range_sql = 'date(played_at) BETWEEN ? AND ?'
+            period_args = (
+                *args,
+                window_start.isoformat(),
+                window_end.isoformat(),
+            )
+        period_from = f'FROM listening_events {period_where}{period_range_sql}'
         loved_plays = 0
         mbid_plays = 0
         imported_plays = 0
@@ -491,8 +503,7 @@ class ListeningStore:
             by_source = {source: 0 for source in _SOURCE_PRIORITY}
             for row in conn.execute(
                 'SELECT source, COUNT(*) AS count '
-                f'FROM listening_events {period_where}'
-                'date(played_at) BETWEEN ? AND ? GROUP BY source',
+                f'{period_from} GROUP BY source',
                 period_args,
             ):
                 if row['source'] in by_source:
@@ -502,8 +513,7 @@ class ListeningStore:
                 "COUNT(DISTINCT CASE WHEN match_key != '|' THEN match_key END) "
                 "AS tracks, COUNT(DISTINCT NULLIF(artist, '')) AS artists, "
                 "COUNT(DISTINCT NULLIF(album, '')) AS albums "
-                f'FROM listening_events {period_where}'
-                'date(played_at) BETWEEN ? AND ?',
+                f'{period_from}',
                 period_args,
             ).fetchone()
             period_top_tracks = [
@@ -518,9 +528,7 @@ class ListeningStore:
                     f'SELECT {summary_sql} AS summary, MAX(artist) AS artist, '
                     'MAX(title) AS title, MAX(album) AS album, '
                     'COUNT(*) AS count '
-                    f'FROM listening_events {period_where}'
-                    'date(played_at) BETWEEN ? AND ? '
-                    "GROUP BY summary HAVING summary != '' "
+                    f"{period_from} GROUP BY summary HAVING summary != '' "
                     'ORDER BY count DESC, summary LIMIT 10',
                     period_args,
                 ).fetchall()
@@ -529,8 +537,7 @@ class ListeningStore:
                 {'artist': row['artist'], 'count': int(row['count'])}
                 for row in conn.execute(
                     'SELECT artist, COUNT(*) AS count '
-                    f'FROM listening_events {period_where}'
-                    'date(played_at) BETWEEN ? AND ?'
+                    f'{period_from}'
                     + " AND artist != ''"
                     + ' GROUP BY artist ORDER BY count DESC, artist LIMIT 10',
                     period_args,
@@ -544,8 +551,7 @@ class ListeningStore:
                 }
                 for row in conn.execute(
                     'SELECT album, artist, COUNT(*) AS count '
-                    f'FROM listening_events {period_where}'
-                    'date(played_at) BETWEEN ? AND ?'
+                    f'{period_from}'
                     + " AND album != ''"
                     + ' GROUP BY album, artist ORDER BY count DESC, album, '
                     'artist LIMIT 8',
@@ -567,8 +573,7 @@ class ListeningStore:
                 for row in conn.execute(
                     f'SELECT played_at, date(played_at) AS day, '
                     f'{summary_sql} AS summary, artist, title, album, context, '
-                    f'context_type, source FROM listening_events '
-                    f'{period_where}date(played_at) BETWEEN ? AND ? '
+                    f'context_type, source {period_from} '
                     'ORDER BY played_at DESC, id DESC LIMIT ?',
                     (*period_args, max(1, int(recent_limit))),
                 ).fetchall()
@@ -577,27 +582,21 @@ class ListeningStore:
                 'SELECT COALESCE(SUM(CASE WHEN duration_ms > 0 '
                 'THEN duration_ms ELSE 0 END), 0) AS duration_ms, '
                 'COALESCE(SUM(CASE WHEN duration_ms > 0 THEN 1 ELSE 0 END), 0) '
-                'AS with_duration '
-                f'FROM listening_events {period_where}'
-                'date(played_at) BETWEEN ? AND ?',
+                f'AS with_duration {period_from}',
                 period_args,
             ).fetchone()
             by_hour = [0] * 24
             by_weekday = [0] * 7
             for row in conn.execute(
                 "SELECT CAST(strftime('%H', played_at) AS INTEGER) AS hour, "
-                'COUNT(*) AS count '
-                f'FROM listening_events {period_where}'
-                'date(played_at) BETWEEN ? AND ? GROUP BY hour',
+                f'COUNT(*) AS count {period_from} GROUP BY hour',
                 period_args,
             ):
                 if row['hour'] is not None and 0 <= int(row['hour']) < 24:
                     by_hour[int(row['hour'])] = int(row['count'])
             for row in conn.execute(
                 "SELECT CAST(strftime('%w', played_at) AS INTEGER) AS weekday, "
-                'COUNT(*) AS count '
-                f'FROM listening_events {period_where}'
-                'date(played_at) BETWEEN ? AND ? GROUP BY weekday',
+                f'COUNT(*) AS count {period_from} GROUP BY weekday',
                 period_args,
             ):
                 if row['weekday'] is not None and 0 <= int(row['weekday']) < 7:
@@ -617,14 +616,18 @@ class ListeningStore:
                     "CAST(json_extract(l.raw_json, '$.loved') AS INTEGER) "
                     'ELSE 0 END'
                 )
+                event_range_sql = (
+                    'AND date(e.played_at) BETWEEN ? AND ?'
+                    if window_start is not None
+                    else ''
+                )
                 detail = conn.execute(
                     'SELECT COUNT(DISTINCT CASE WHEN '
                     f'{loved_sql} = 1 THEN e.id END) AS loved, '
                     "COUNT(DISTINCT CASE WHEN l.mbid != '' THEN e.id END) AS mbid "
                     f'FROM listening_events e JOIN {lastfm_history.TABLE} l '
                     'ON l.listening_event_id=e.id '
-                    f'{event_where} '
-                    'AND date(e.played_at) BETWEEN ? AND ?',
+                    f'{event_where} {event_range_sql}',
                     period_args,
                 ).fetchone()
                 loved_plays = int(detail['loved'])
@@ -652,21 +655,23 @@ class ListeningStore:
                 ),
             })
         period_weeks = []
-        start = date.fromisoformat(window_start)
-        end_limit = date.fromisoformat(window_end)
-        while start <= end_limit:
-            end = min(start + timedelta(days=6), end_limit)
-            period_weeks.append({
-                'start': start.isoformat(),
-                'end': end.isoformat(),
-                'count': sum(
-                    daily_counts.get(
-                        (start + timedelta(days=offset)).isoformat(), 0
-                    )
-                    for offset in range((end - start).days + 1)
-                ),
-            })
-            start = end + timedelta(days=1)
+        if window_start is not None:
+            start = window_start
+            end_limit = window_end
+            while start <= end_limit:
+                end = min(start + timedelta(days=6), end_limit)
+                period_weeks.append({
+                    'start': start.isoformat(),
+                    'end': end.isoformat(),
+                    'count': sum(
+                        daily_counts.get(
+                            (start + timedelta(days=offset)).isoformat(), 0
+                        )
+                        for offset in range((end - start).days + 1)
+                    ),
+                })
+                start = end + timedelta(days=1)
+        # All time has no finite window to bucket; period.trend takes over.
         period_unique = {
             'tracks': int(unique['tracks']),
             'artists': int(unique['artists']),
@@ -704,6 +709,7 @@ class ListeningStore:
             },
             'period': {
                 'days': window,
+                'range': stats_window.stats_range_name(window),
                 'total': period_total,
                 'by_source': by_source,
                 'unique': period_unique,
@@ -744,9 +750,11 @@ class ListeningStore:
         maximum = 23 if kind == 'hour' else 6
         if selected < 0 or selected > maximum:
             raise ValueError('bucket is out of range')
-        window = days if days in {7, 30, 90} else 30
+        window = stats_window.resolve_stats_days(days)
         today = datetime.now(timezone.utc).date()
-        start = (today - timedelta(days=window - 1)).isoformat()
+        window_start, window_end = stats_window.stats_window_bounds(
+            window, today
+        )
         where = (
             f'WHERE user_id=? AND source IN {_STATS_SOURCES}'
             if user_id
@@ -759,12 +767,18 @@ class ListeningStore:
             if kind == 'hour'
             else "CAST(strftime('%w', played_at) AS INTEGER)"
         )
-        bucket_args: tuple[Any, ...] = (
-            *args,
-            start,
-            today.isoformat(),
-            selected,
-        )
+        if window_start is None:
+            period_range_sql = ''
+            bucket_args: tuple[Any, ...] = (*args, selected)
+        else:
+            period_range_sql = 'date(played_at) BETWEEN ? AND ? AND '
+            bucket_args = (
+                *args,
+                window_start.isoformat(),
+                window_end.isoformat(),
+                selected,
+            )
+        bucket_where = f'{period_where}{period_range_sql}{bucket_sql}=?'
         summary_sql = (
             "CASE WHEN artist != '' AND title != '' "
             "THEN artist || ' - ' || title "
@@ -773,17 +787,14 @@ class ListeningStore:
         with self._connect() as conn:
             total = int(
                 conn.execute(
-                    'SELECT COUNT(*) FROM listening_events '
-                    f'{period_where}date(played_at) BETWEEN ? AND ? '
-                    f'AND {bucket_sql}=?',
+                    f'SELECT COUNT(*) FROM listening_events {bucket_where}',
                     bucket_args,
                 ).fetchone()[0]
             )
             by_source = {source: 0 for source in _SOURCE_PRIORITY}
             for row in conn.execute(
                 'SELECT source, COUNT(*) AS count FROM listening_events '
-                f'{period_where}date(played_at) BETWEEN ? AND ? '
-                f'AND {bucket_sql}=? GROUP BY source',
+                f'{bucket_where} GROUP BY source',
                 bucket_args,
             ):
                 if row['source'] in by_source:
@@ -792,9 +803,8 @@ class ListeningStore:
                 {'summary': row['summary'], 'count': int(row['count'])}
                 for row in conn.execute(
                     f'SELECT {summary_sql} AS summary, COUNT(*) AS count '
-                    'FROM listening_events '
-                    f'{period_where}date(played_at) BETWEEN ? AND ? '
-                    f"AND {bucket_sql}=? GROUP BY summary HAVING summary != '' "
+                    f'FROM listening_events {bucket_where} '
+                    "GROUP BY summary HAVING summary != '' "
                     'ORDER BY count DESC, summary LIMIT ?',
                     (*bucket_args, max(1, min(int(top_limit), 20))),
                 ).fetchall()
@@ -802,9 +812,8 @@ class ListeningStore:
             top_artists = [
                 {'artist': row['artist'], 'count': int(row['count'])}
                 for row in conn.execute(
-                    'SELECT artist, COUNT(*) AS count FROM listening_events '
-                    f'{period_where}date(played_at) BETWEEN ? AND ? '
-                    f"AND {bucket_sql}=? AND artist != '' "
+                    f'SELECT artist, COUNT(*) AS count FROM listening_events '
+                    f"{bucket_where} AND artist != '' "
                     'GROUP BY artist ORDER BY count DESC, artist LIMIT ?',
                     (*bucket_args, max(1, min(int(top_limit), 20))),
                 ).fetchall()
@@ -821,9 +830,8 @@ class ListeningStore:
                 for row in conn.execute(
                     f'SELECT played_at, date(played_at) AS day, '
                     f'{summary_sql} AS summary, context, context_type, source '
-                    'FROM listening_events '
-                    f'{period_where}date(played_at) BETWEEN ? AND ? '
-                    f'AND {bucket_sql}=? ORDER BY played_at DESC, id DESC LIMIT ?',
+                    f'FROM listening_events {bucket_where} '
+                    'ORDER BY played_at DESC, id DESC LIMIT ?',
                     (*bucket_args, max(1, min(int(recent_limit), 200))),
                 ).fetchall()
             ]

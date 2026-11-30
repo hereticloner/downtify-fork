@@ -134,6 +134,93 @@ def test_stats_period_aggregates_follow_selected_window(client):
     }
 
 
+def test_stats_endpoint_accepts_six_ranges_and_all_time(client):
+    listening = api.state.listening
+    today = datetime.now(timezone.utc).date()
+    for source, key, offset in (
+        ('downtify', 'now', 0),
+        ('lastfm', 'l8', 8),
+        ('lastfm', 'l40', 40),
+        ('lastfm', 'l100', 100),
+        ('lastfm', 'l200', 200),
+        ('lastfm', 'l364', 364),
+        ('lastfm', 'l400', 400),
+        ('spotify', 'spotify-only', 0),
+    ):
+        listening.link_or_create(
+            user_id=1,
+            source=source,
+            source_key=key,
+            played_at=(
+                f'{(today - timedelta(days=offset)).isoformat()}T20:15:00Z'
+            ),
+            artist=source,
+            title=key,
+        )
+
+    def playback(days):
+        return client.get('/api/stats', params={'days': days}).json()[
+            'playback'
+        ]
+
+    seven = playback(7)
+    thirty = playback(30)
+    ninety = playback(90)
+    one_eighty = playback(180)
+    three_sixty_five = playback(365)
+    all_time = playback(0)
+
+    assert [
+        data['period']['total']
+        for data in (seven, thirty, ninety, one_eighty, three_sixty_five)
+    ] == [1, 2, 3, 4, 6]
+    assert [
+        data['period']['days']
+        for data in (
+            seven,
+            thirty,
+            ninety,
+            one_eighty,
+            three_sixty_five,
+            all_time,
+        )
+    ] == [7, 30, 90, 180, 365, 0]
+    assert all(
+        data['period']['range'] == 'days'
+        for data in (seven, thirty, ninety, one_eighty, three_sixty_five)
+    )
+    assert all_time['period']['range'] == 'all'
+    assert all_time['period']['total'] == all_time['total'] == 7
+    assert all_time['period']['by_source'] == {
+        'downtify': 1,
+        'spotify': 0,
+        'lastfm': 6,
+    }
+    assert (today - timedelta(days=364)).isoformat() in {
+        row['date'] for row in three_sixty_five['period']['recent']
+    }
+    assert 'spotify-only' not in {
+        row['title'] for row in all_time['period']['recent']
+    }
+
+
+def test_stats_endpoint_unknown_day_value_falls_back_to_30(client):
+    period = client.get('/api/stats', params={'days': 15}).json()['playback'][
+        'period'
+    ]
+    assert period['days'] == 30
+    assert period['range'] == 'days'
+
+
+def test_stats_empty_activity_all_time_period_has_range(client, monkeypatch):
+    monkeypatch.setattr(api.state, 'activity', None)
+    period = client.get('/api/stats', params={'days': 0}).json()['playback'][
+        'period'
+    ]
+    assert period['days'] == 0
+    assert period['range'] == 'all'
+
+
 def test_stats_exposes_all_time_listening_profile(client):
     listening = api.state.listening
     listening.link_or_create(

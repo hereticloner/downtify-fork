@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from . import collections as coll
-from . import spotify_context
+from . import spotify_context, stats_window
 from . import stats as stats_mod
 from .collection_actions import collection_analysis, collection_tracks
 from .library_paths_cache import invalidate_library_paths_cache
@@ -341,7 +341,7 @@ def _spotify_stats() -> dict[str, Any]:
 @router.get('/api/stats')
 async def stats_endpoint(
     request: Request,
-    days: int = Query(30, ge=7, le=90),
+    days: int = Query(30, ge=0, le=365),
     scope: str = Query('user'),
     selected_date: str | None = Query(None, alias='date'),
     pattern: str | None = Query(None),
@@ -389,7 +389,7 @@ async def stats_endpoint(
                 status_code=400, detail='bucket is out of range'
             )
         pattern_kind = pattern
-    window = days if days in {7, 30, 90} else 30
+    window = stats_window.resolve_stats_days(days)
     user_id = 0 if scope == 'server' else principal.user_id
     st = api_mod.state
     track_count = 0
@@ -464,6 +464,7 @@ async def stats_endpoint(
                 'profile': stats_mod.empty_listening_profile(),
                 'period': {
                     'days': window,
+                    'range': stats_window.stats_range_name(window),
                     'total': 0,
                     'by_source': {'downtify': 0, 'spotify': 0, 'lastfm': 0},
                 },
