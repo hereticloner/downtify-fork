@@ -244,6 +244,65 @@ def test_stats_period_supports_all_six_ranges_and_all_time(tmp_path):
     assert all_time['track_time']['seconds'] == 6 * 120
 
 
+def test_period_trend_buckets_cover_finite_and_all_time(tmp_path):
+    store = ListeningStore(tmp_path / 'activity.db')
+    today = datetime.now(timezone.utc).date()
+    for source, key, offset, hour in (
+        ('downtify', 'current', 0, 10),
+        ('lastfm', 'within-year', 364, 11),
+        ('lastfm', 'before-year', 400, 12),
+        ('spotify', 'spotify-only', 0, 13),
+    ):
+        store.link_or_create(
+            user_id=1,
+            source=source,
+            source_key=key,
+            played_at=(
+                f'{(today - timedelta(days=offset)).isoformat()}'
+                f'T{hour:02d}:15:00Z'
+            ),
+            title=f'{key} Track',
+            artist=f'{key} Artist',
+        )
+
+    finite_stats = store.stats(user_id=1, days=365)
+    finite = finite_stats['period']['trend']
+    assert finite['granularity'] == 'week'
+    assert sum(row['count'] for row in finite['buckets']) == 2
+    assert (
+        sum(row['count'] for row in finite['buckets'])
+        == finite_stats['period']['total']
+    )
+    assert (
+        finite['buckets'][0]['start']
+        == (today - timedelta(days=364)).isoformat()
+    )
+    today_key = today.isoformat()
+    finite_today = next(
+        row
+        for row in finite['buckets']
+        if row['start'] <= today_key <= row['end']
+    )
+    assert finite_today['count'] == 1
+
+    all_time_stats = store.stats(user_id=1, days=0)
+    all_time = all_time_stats['period']['trend']
+    assert all_time['granularity'] == 'month'
+    assert sum(row['count'] for row in all_time['buckets']) == 3
+    assert (
+        sum(row['count'] for row in all_time['buckets'])
+        == all_time_stats['period']['total']
+    )
+    assert all_time['buckets'][0]['start'].endswith('-01')
+    assert all_time['buckets'][-1]['end'] == today_key
+    all_time_today = next(
+        row
+        for row in all_time['buckets']
+        if row['start'] <= today_key <= row['end']
+    )
+    assert all_time_today['count'] == 1
+
+
 def test_pattern_detail_all_time_covers_full_history(tmp_path):
     store = ListeningStore(tmp_path / 'activity.db')
     today = datetime.now(timezone.utc).date()

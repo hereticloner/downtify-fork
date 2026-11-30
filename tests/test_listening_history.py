@@ -665,6 +665,38 @@ def test_period_aggregates_are_user_scoped_and_exclude_future_plays(tmp_path):
     assert store.stats(user_id=0, days=7)['period']['total'] == 2
 
 
+def test_all_time_trend_buckets_are_utc_months_and_user_scoped(tmp_path):
+    store = ListeningStore(tmp_path / 'activity.db')
+    today = datetime.now(timezone.utc).date()
+    current = today.replace(day=1)
+    older = (current - timedelta(days=32)).replace(day=1)
+    for user_id, key, day in (
+        (1, 'older', older),
+        (1, 'now', today),
+        (2, 'other', today),
+    ):
+        store.link_or_create(
+            user_id=user_id,
+            source='lastfm',
+            source_key=key,
+            played_at=f'{day.isoformat()}T10:00:00Z',
+            artist='A',
+            title=key,
+        )
+
+    stats = store.stats(user_id=1, days=0)
+    trend = stats['period']['trend']
+
+    assert trend['granularity'] == 'month'
+    assert [row['count'] for row in trend['buckets']] == [1, 0, 1]
+    assert trend['buckets'][0]['start'] == older.isoformat()
+    assert trend['buckets'][-1]['end'] == today.isoformat()
+    assert (
+        sum(row['count'] for row in trend['buckets'])
+        == stats['period']['total']
+    )
+
+
 def test_day_plays_returns_exact_scoped_total_and_capped_rows(tmp_path):
     store = ListeningStore(tmp_path / 'activity.db')
     for index in range(3):

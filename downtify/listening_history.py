@@ -6,7 +6,7 @@ import asyncio
 import json
 import sqlite3
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -41,6 +41,32 @@ def _parse_time(value: str) -> datetime:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
+
+
+def _month_trend_buckets(
+    counts: dict[str, int], today: date
+) -> list[dict[str, Any]]:
+    """Month buckets from the first play month through the current month."""
+    if not counts:
+        return []
+    first = datetime.strptime(min(counts), '%Y-%m').date()
+    current = today.replace(day=1)
+    buckets: list[dict[str, Any]] = []
+    while first <= current:
+        next_month = date(
+            first.year + (1 if first.month == 12 else 0),
+            first.month % 12 + 1,
+            1,
+        )
+        buckets.append({
+            'start': first.isoformat(),
+            'end': min(next_month - timedelta(days=1), today).isoformat(),
+            'count': counts.get(first.strftime('%Y-%m'), 0),
+        })
+        first = next_month
+    # shortcut: future-dated plays get no bucket, so they are absent from the
+    # all-time trend; upgrade if future dates become legitimate input.
+    return buckets
 
 
 class ListeningStore:
@@ -482,6 +508,17 @@ class ListeningStore:
                         period_args,
                     ).fetchall()
                 }
+            month_counts: dict[str, int] = {}
+            if window_start is None:
+                month_counts = {
+                    row['month']: int(row['count'])
+                    for row in conn.execute(
+                        "SELECT strftime('%Y-%m', played_at) AS month, "
+                        'COUNT(*) AS count '
+                        f'FROM listening_events {where} GROUP BY month',
+                        args,
+                    ).fetchall()
+                }
             recent = [
                 {
                     'at': row['played_at'],
@@ -683,7 +720,14 @@ class ListeningStore:
                     ),
                 })
                 start = end + timedelta(days=1)
-        # All time has no finite window to bucket; period.trend takes over.
+        # Finite windows reuse the period-scoped weeks; all time needs months.
+        if window_start is None:
+            trend = {
+                'granularity': 'month',
+                'buckets': _month_trend_buckets(month_counts, today),
+            }
+        else:
+            trend = {'granularity': 'week', 'buckets': period_weeks}
         period_unique = {
             'tracks': int(unique['tracks']),
             'artists': int(unique['artists']),
@@ -730,6 +774,7 @@ class ListeningStore:
                 'top_albums': period_top_albums,
                 'recent': period_recent,
                 'weeks': period_weeks,
+                'trend': trend,
             },
             'unique': dict(period_unique),
             'track_time': {
