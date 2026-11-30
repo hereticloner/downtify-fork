@@ -15,6 +15,7 @@ from typing import Any, Optional
 
 from . import stats_window
 from .activity import RETENTION_DAYS
+from .library_catalog import library_cover_maps
 
 #: How many mirrored Spotify plays one response carries. The store keeps
 #: a page of fifty; the page shows the newest handful of it.
@@ -309,6 +310,57 @@ def _spotify_play_count(value: Any, shown: int) -> int:
         count = 0
     # Never below what this same response lists.
     return max(0, count, shown)
+
+
+def _cover_file(
+    row: dict[str, Any],
+    tracks: dict[tuple[str, str], str],
+    albums: dict[tuple[str, str], str],
+    album_titles: dict[str, str],
+) -> str:
+    """The library cover for one Stats row, by track then by album."""
+
+    artist = str(row.get('artist') or '').strip().casefold()
+    title = str(row.get('title') or '').strip().casefold()
+    album = str(row.get('album') or '').strip().casefold()
+    if title:
+        found = tracks.get((artist, title))
+        if found:
+            return found
+    if album:
+        return albums.get((artist, album)) or album_titles.get(album) or ''
+    return ''
+
+
+def attach_cover_files(data: dict[str, Any], ctx: Any) -> None:
+    """Give the Stats track and album rows their library cover file.
+
+    The rows come from the listening history, which often has no album
+    and names the artist the way the tags do; the library listing knows
+    the cover file of every downloaded track. A missing library is not
+    an error: the rows simply keep their letter tile.
+    """
+
+    try:
+        tracks, albums, album_titles = library_cover_maps(ctx)
+    except Exception:  # noqa: BLE001 - artwork is optional decoration
+        return
+    playback = data.get('playback') or {}
+    period = playback.get('period') or {}
+    profile = playback.get('profile') or {}
+    groups = (
+        playback.get('top_tracks'),
+        playback.get('recent'),
+        period.get('top_tracks'),
+        period.get('recent'),
+        period.get('top_albums'),
+        profile.get('top_albums'),
+    )
+    for rows in groups:
+        for row in rows or []:
+            cover = _cover_file(row, tracks, albums, album_titles)
+            if cover:
+                row['cover_file'] = cover
 
 
 def build_stats(

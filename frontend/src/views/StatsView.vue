@@ -549,6 +549,7 @@ import UiSkeleton from '/src/components/ui/UiSkeleton.vue'
 import { countUpDirective as vCountUp } from '/src/composables/useCountUp'
 import { formatPercent, initials, splitLength } from '/src/lib/format'
 import { albumKey } from '/src/lib/library'
+import { coverURL } from '/src/lib/paths'
 import { trackParts, weekLabel } from '/src/lib/statsProfile'
 import { useLibrary } from '/src/model/library'
 import { useStats } from '/src/model/stats'
@@ -591,6 +592,7 @@ function partsOf(row) {
 }
 
 function rowCover(row) {
+  if (row.cover_file) return coverURL(row.cover_file)
   const parts = partsOf(row)
   if (!parts.album) return ''
   return coverByAlbum.value.get(albumKey(parts.artist, parts.album)) || ''
@@ -726,7 +728,9 @@ const topArtists = computed(
 const topAlbums = computed(() =>
   (period.value.top_albums ?? profile.value.top_albums ?? []).map((row) => ({
     ...row,
-    cover: coverByAlbum.value.get(albumKey(row.artist, row.album)) || '',
+    cover: row.cover_file
+      ? coverURL(row.cover_file)
+      : coverByAlbum.value.get(albumKey(row.artist, row.album)) || '',
   }))
 )
 const recentRows = computed(() =>

@@ -650,6 +650,63 @@ def lookup_library_songs(
     return found
 
 
+def cover_maps_from_entries(
+    entries: list[dict[str, Any]],
+) -> tuple[
+    dict[tuple[str, str], str],
+    dict[tuple[str, str], str],
+    dict[str, str],
+]:
+    """Cover files for library entries, keyed for Stats rows.
+
+    Returns ``(tracks, albums, album_titles)``: a track's own cover by
+    ``(artist, title)``, an album's cover by ``(artist, album)`` (both the
+    album artist and the track artist), and a last-resort cover by album
+    title alone. Stats rows often carry no album, so the track key is
+    what makes their artwork resolve.
+    """
+
+    tracks: dict[tuple[str, str], str] = {}
+    albums: dict[tuple[str, str], str] = {}
+    album_titles: dict[str, str] = {}
+    for entry in entries:
+        if not entry.get('has_cover'):
+            continue
+        file = str(entry.get('file') or '')
+        artist = str(entry.get('artist') or '').strip().casefold()
+        title = str(entry.get('title') or '').strip().casefold()
+        album = str(entry.get('album') or '').strip().casefold()
+        album_artist = (
+            str(entry.get('album_artist') or '').strip().casefold() or artist
+        )
+        if title:
+            tracks.setdefault((artist, title), file)
+        if album:
+            albums.setdefault((album_artist, album), file)
+            albums.setdefault((artist, album), file)
+            album_titles.setdefault(album, file)
+    return tracks, albums, album_titles
+
+
+def library_cover_maps(
+    ctx: LibraryContext,
+) -> tuple[
+    dict[tuple[str, str], str],
+    dict[tuple[str, str], str],
+    dict[str, str],
+]:
+    """Cover files for the library, keyed for Stats rows.
+
+    Only the cached listing is read: the Stats page must never wait for
+    a library walk.
+    """
+
+    entries = peek_cached_track_entries(ctx)
+    if not entries:
+        return {}, {}, {}
+    return cover_maps_from_entries(entries)
+
+
 def library_album_index(ctx: LibraryContext) -> list[dict[str, Any]]:
     """Albums for the Library grid: counts and a cover file, not every track."""
 

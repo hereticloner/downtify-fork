@@ -526,6 +526,7 @@ async def stats_endpoint(
     data['playback']['context_labels'] = spotify_context.labels_for(
         activity_db, contexts
     )
+    stats_mod.attach_cover_files(data, api_mod.library_context())
     return data
 
 

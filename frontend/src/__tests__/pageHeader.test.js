@@ -775,6 +775,21 @@ describe('StatsView track artwork and navigation', () => {
     )
   })
 
+  it('uses the cover file the server resolved for a track row', async () => {
+    const StatsView = (await import('/src/views/StatsView.vue')).default
+    const { stats, load } = useStats()
+    await load()
+    libraryMock.albums.value = []
+    stats.value.playback.top_tracks[0].cover_file =
+      'Artist/Album/Artist - Track.mp3'
+
+    const html = await render(StatsView)
+
+    expect(html).toContain(
+      '/cover?file=Artist%2FAlbum%2FArtist%20-%20Track.mp3'
+    )
+  })
+
   it('keeps the letter fallback when the library has no matching album', async () => {
     libraryMock.albums.value = []
     const html = await renderStats()
