@@ -27,7 +27,9 @@ describe('Stats documentation contract', () => {
       .find((line) => line.startsWith('| [Stats](stats.md)'))
 
     expect(row).toContain('listening profile')
-    expect(row).toMatch(/range|window/)
+    expect(row).toMatch(sixRanges)
+    expect(row).toMatch(/All[- ]time/i)
+    expect(row).not.toMatch(/7\s*\/\s*30\s*\/\s*90\s*[- ]day/i)
     expect(row).not.toMatch(
       /downloads-per-day|heatmap|playlists you played from/
     )

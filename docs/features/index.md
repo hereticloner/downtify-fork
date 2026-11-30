@@ -32,7 +32,7 @@ Downtify covers everything you need to build and maintain a local music library 
 | [Library catalog & path sync](library-catalog.md) | How Downtify tracks library files and playlists, playlists you create in the Library, and fixing paths after moving files |
 | [Library Health](library-health.md) | Read-only diagnostics for missing files, moved paths, stale Navidrome mappings, missing tags and orphan records, with a redacted export |
 | [Collections](collections.md) | Group your library playlists into named collections, one level above the playlist |
-| [Stats](stats.md) | Personal listening profile with a 7/30/90-day window over totals, source split, unique counts, top lists, recent plays and weekly buckets, plus known track time |
+| [Stats](stats.md) | Personal listening profile with six ranges (7 / 30 / 90 / 180 / 365 days and All time) over totals, source split, unique counts, top lists, recent plays and the listening trend, plus known track time |
 | [Notifications](notifications.md) | A Telegram message when a watch downloads new tracks |
 | [Scrobbling](scrobbling.md) | Send plays to last.fm |
 | [Spotify Mirror](spotify-mirror.md) | Plays in Downtify show up in your Spotify listening history |
