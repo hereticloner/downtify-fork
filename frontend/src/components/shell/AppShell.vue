@@ -13,7 +13,6 @@
         <span class="route-progress-fill" />
       </div>
     </Transition>
-    <SideNav class="hidden md:flex" />
     <main class="route-view-root min-w-0 flex-1" :class="contentPad">
       <RouterView v-slot="{ Component, route: viewRoute }">
         <Transition :name="pageTransitionName" mode="out-in">
@@ -42,7 +41,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import SideNav from './SideNav.vue'
 import TopBar from './TopBar.vue'
 import BottomNav from './BottomNav.vue'
 import MiniPlayer from './MiniPlayer.vue'

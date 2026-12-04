@@ -66,9 +66,9 @@ watch(
   () => emit('close')
 )
 
-// Growing past the phone layout reveals the desktop strip; a menu left
+// Growing past the drawer layout reveals the desktop bar; a menu left
 // open would sit on top of it.
-const isDesktop = useMediaQuery('(min-width: 768px)')
+const isDesktop = useMediaQuery('(min-width: 1280px)')
 watch(isDesktop, (desktop) => {
   if (desktop) emit('close')
 })
