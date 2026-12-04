@@ -158,6 +158,13 @@ When a song is skipped:
 - The queue shows the song as finished, and playlist [M3U files](m3u-export.md) point at the existing file wherever it lives (e.g. `../Artist - Title.mp3`), so the playlist still plays in full.
 - If the same song is queued twice at the same time (listed twice in one playlist, or in two playlists downloading in parallel), only one copy is downloaded. The other waits for it and then skips.
 
+## When YouTube misbehaves
+
+Two failures are handled instead of just reported:
+
+- **"The page needs to be reloaded"** — YouTube's transient refusal. The download is retried once automatically, which is usually enough.
+- **A full disk** — the track fails with *the disk is full* instead of a raw `[Errno 28]`. Free space (the queue also pauses before the volume fills, see [Storage](storage.md)) and retry.
+
 ## Audio provider
 
 The default audio provider is **YouTube Music**. Downtify uses [`ytmusicapi`](https://ytmusicapi.readthedocs.io/) to search for the best match by comparing track duration. When YouTube Music has no acceptable match, or only one whose duration is far off (a likely different recording), Downtify automatically falls back to searching standard YouTube — see [How it works](../how-it-works.md#fallback-to-standard-youtube).

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import errno
 import os
 import re
 import threading
@@ -297,6 +298,27 @@ def is_age_restricted_error(message: str) -> bool:
     )
 
 
+#: YouTube's transient "reload the page" refusal. It comes and goes on
+#: its own, so one retry usually fetches the same track.
+_RELOAD_HINTS = (
+    'the page needs to be reloaded',
+    'needs to be reloaded',
+    'reload the page',
+)
+
+
+def _is_reload_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    return any(hint in text for hint in _RELOAD_HINTS)
+
+
+def _is_disk_full_error(exc: Exception) -> bool:
+    if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+        return True
+    text = str(exc).lower()
+    return 'no space left on device' in text or 'errno 28' in text
+
+
 def _translate_download_error(
     exc: Exception, song: dict[str, Any], has_cookies: bool
 ) -> Exception:
@@ -305,9 +327,15 @@ def _translate_download_error(
     The raw error is a wall of yt-dlp CLI advice (``--cookies-from-browser``,
     wiki links) that means nothing to someone using the web UI, and it's
     the single most common "downloads are broken" report. Every other
-    failure is passed through untouched.
+    failure is passed through untouched - except a full disk, which is
+    named instead of left as ``[Errno 28]``.
     """
 
+    if _is_disk_full_error(exc):
+        return RuntimeError(
+            f'"{song.get("name") or "This track"}" could not be saved: the '
+            'disk is full. Free some space and try again.'
+        )
     if not is_age_restricted_error(str(exc)):
         return exc
     name = song.get('name') or 'This track'
@@ -1074,19 +1102,27 @@ class Downloader:
         hook = self._progress_hook(progress_cb, provider)
         ydl_opts, has_cookies = self._ydl_options(out_template, hook)
         url = f'https://music.youtube.com/watch?v={video_id}'
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                # Registered directly: `ydl_opts['postprocessors']` only
-                # accepts yt-dlp's built-in postprocessors by name.
-                ydl.add_post_processor(
-                    _ExtractAudioPP(ydl, fmt, self.audio_bitrate),
-                    when='post_process',
-                )
-                ydl.download([url])
-        except Exception as exc:
-            raise _translate_download_error(
-                exc, song, has_cookies=has_cookies
-            ) from exc
+        for attempt in range(2):
+            try:
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    # Registered directly: `ydl_opts['postprocessors']` only
+                    # accepts yt-dlp's built-in postprocessors by name.
+                    ydl.add_post_processor(
+                        _ExtractAudioPP(ydl, fmt, self.audio_bitrate),
+                        when='post_process',
+                    )
+                    ydl.download([url])
+                break
+            except Exception as exc:
+                if attempt == 0 and _is_reload_error(exc):
+                    logger.warning(
+                        'YouTube asked to reload the page for {}; retrying',
+                        video_id,
+                    )
+                    continue
+                raise _translate_download_error(
+                    exc, song, has_cookies=has_cookies
+                ) from exc
 
         final_path = target_dir / f'{basename}.{fmt}'
         if not final_path.exists():
