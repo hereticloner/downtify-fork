@@ -290,6 +290,7 @@ import contextlib
 import hashlib
 import json
 import mimetypes
+import os
 import re
 import secrets
 import threading
@@ -1699,9 +1700,21 @@ def _load_settings(path: Path) -> dict[str, Any]:
 
 
 def _save_settings(path: Path, settings: dict[str, Any]) -> None:
+    # Settings can carry provider tokens, so the file is written
+    # atomically with mode 0600 (same rule as notifications.json).
+    tmp = path.with_name(path.name + '.tmp')
     try:
-        path.write_text(json.dumps(settings, indent=2), encoding='utf-8')
+        with open(tmp, 'w', encoding='utf-8') as handle:
+            handle.write(json.dumps(settings, indent=2))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
     except Exception as exc:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
         logger.warning('Could not persist settings: {}', exc)
 
 
