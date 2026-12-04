@@ -278,6 +278,7 @@ export default {
     resumeOnDevice: 'Son konum: {device}',
     resumeEmpty: 'Devam edilecek parça yok.',
     recentlyAdded: 'Son eklenenler',
+    recentlyPlayed: 'Son çalanlar',
     playlists: 'Çalma listelerin',
     kind: {
       album: 'Albüm',

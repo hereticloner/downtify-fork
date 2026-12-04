@@ -50,18 +50,45 @@ export async function videoIdFor(song) {
 export const MAX_STREAM_SECONDS = 600
 
 /**
- * The server URL streaming `track` (a player track with no `url` yet):
- * the backend downloads the audio once into its stream cache and serves
- * it from there, so playback never depends on the browser reaching
- * YouTube itself. Throws when there is nothing to play.
+ * The server URL streaming `track` (a player track with no `url` yet).
+ *
+ * `/api/stream/proxy` forwards the browser's Range header straight to the
+ * direct audio URL the server resolved, so the first chunk starts playback
+ * and seeking works - the server never waits for a whole download. See
+ * `downtify/stream_proxy.py`. Throws when there is nothing to play.
  */
 export async function resolveTrackUrl(track) {
-  const videoId = await videoIdFor(track)
+  return streamUrlFor(await videoIdFor(track), track, 'proxy')
+}
+
+/**
+ * The cached-file URL for the same track: slower to start (the server
+ * downloads it once) but independent of YouTube from then on. The player
+ * falls back to this when the proxy fails mid-track.
+ */
+export async function resolveCachedUrl(track) {
+  return streamUrlFor(await videoIdFor(track), track, 'file')
+}
+
+function streamUrlFor(videoId, track, mode) {
   const seconds = Number(track?.duration) || 0
   const duration = seconds > 0 ? `&duration=${encodeURIComponent(seconds)}` : ''
+  const path = mode === 'file' ? '/api/stream/file' : '/api/stream/proxy'
   return {
-    url: `/api/stream/file?video_id=${encodeURIComponent(videoId)}${duration}`,
+    url: `${path}?video_id=${encodeURIComponent(videoId)}${duration}`,
     videoId,
+  }
+}
+
+/**
+ * Resolve `song`'s URL on the server without playing it - hover and
+ * prefetch warm it so the tap itself has nothing to wait for.
+ */
+export async function warmStreamUrl(song) {
+  try {
+    await API.warmStream(await videoIdFor(song))
+  } catch {
+    // A failed warm only means the play resolves on demand.
   }
 }
 

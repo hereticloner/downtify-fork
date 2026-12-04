@@ -2648,6 +2648,21 @@ Only a Deezer song by that artist with that title counts (both compared ignoring
 
 Full-track audio for a song that isn't in the library. See [Streaming & Similar Tracks](features/streaming.md).
 
+### `GET /api/stream/proxy`
+
+The track's audio as it arrives, for the web player. The server resolves the direct YouTube URL (cached for 30 minutes) and forwards the request's `Range` header, so playback starts on the first chunk and seeking works without waiting for a download. An expired signature (`403`) is refreshed and retried once.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `video_id` | string | yes | The song's YouTube video id (11 characters) |
+| `duration` | number | no | The track's length in seconds — refused over 10 minutes |
+
+`400` for a malformed id or an over-long track, `503` when YouTube can't provide the audio. The direct URL is never sent to the client. The web player falls back to [`GET /api/stream/file`](#get-apistreamfile) when the proxy fails mid-track.
+
+### `GET /api/stream/warm`
+
+Resolve a track's direct URL ahead of playback, so its first byte arrives at once. Same parameters as the proxy; answers `{ "ready": true }`. The web player warms the next queue entry and rows on hover.
+
 ### `GET /api/stream/file`
 
 A track's full audio, downloaded once into `/data/stream_cache` and served from this server with seeking support. This is what keeps playback working where the client itself can't reach YouTube (or only slowly): the only YouTube traffic is server-side, and the second play of a track never touches YouTube at all.

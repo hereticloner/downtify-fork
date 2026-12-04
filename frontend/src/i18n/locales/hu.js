@@ -279,6 +279,7 @@ export default {
     resumeOnDevice: 'Utolsó pozíció: {device}',
     resumeEmpty: 'Még nincs folytatható szám.',
     recentlyAdded: 'Nemrég hozzáadva',
+    recentlyPlayed: 'Nemrég hallgatott',
     playlists: 'Lejátszási listáid',
     kind: {
       album: 'Album',

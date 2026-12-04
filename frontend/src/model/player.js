@@ -5,7 +5,8 @@ import { ref, computed, watch } from 'vue'
 
 import { normalizeTrack } from '/src/lib/library'
 import { attachEqualizer, resumeEqualizer } from '/src/model/equalizer'
-import { resolveTrackUrl, warmServerCache } from '/src/model/streamResolve'
+import { remember as rememberRecent } from '/src/model/recentTracks'
+import { resolveCachedUrl, resolveTrackUrl } from '/src/model/streamResolve'
 
 const VOLUME_KEY = 'downtify-player-volume'
 const SESSION_KEY = 'downtify-player-session'
@@ -111,6 +112,7 @@ function ensureAudio() {
     playError.value = ''
   })
   audio.addEventListener('error', () => {
+    if (retryAsCachedFile()) return
     isBuffering.value = false
     playError.value = 'unplayable'
   })
@@ -366,13 +368,47 @@ function needsStreamUrl(track) {
 }
 
 function startAudio(a, index) {
-  a.src = playlist.value[index].url
+  const track = playlist.value[index]
+  a.src = track.url
+  cachedRetryFor = ''
+  rememberRecent(track)
   a.currentTime = 0
   currentTime.value = 0
   startPlayback(a)
   // One track ahead: the next stream resolves while this one plays, so
   // advancing into it (or the track ending) never waits on the network.
   maybePrefetch()
+}
+
+// A stream that fails mid-track (expired signature, a YouTube edge that
+// gave up) is retried once through the server-side cache, which owns the
+// download and does not depend on the signature staying valid.
+let cachedRetryFor = ''
+function retryAsCachedFile() {
+  const track = playlist.value[currentIndex.value]
+  if (
+    !audio ||
+    !track?.stream ||
+    track.file ||
+    !String(track.url || '').includes('/api/stream/proxy') ||
+    cachedRetryFor === track.video_id
+  ) {
+    return false
+  }
+  cachedRetryFor = track.video_id
+  resolveCachedUrl(track).then(
+    ({ url }) => {
+      if (playlist.value[currentIndex.value] !== track) return
+      playlist.value[currentIndex.value] = { ...track, url }
+      audio.src = url
+      startPlayback(audio)
+    },
+    () => {
+      isBuffering.value = false
+      playError.value = 'unplayable'
+    }
+  )
+  return true
 }
 
 // The next track is warmed once per current track: at its start, and
@@ -444,14 +480,11 @@ function prefetchNext() {
   if (!needsStreamUrl(track)) return
   const list = playlist.value
   resolveTrackUrl(track).then(
-    ({ url, videoId }) => {
+    ({ url }) => {
       // Another queue took its place meanwhile: leave it alone.
       if (playlist.value === list && playlist.value[upcoming] === track) {
         playlist.value[upcoming] = { ...track, url }
       }
-      // Warm the server download too, so the file (not just its URL)
-      // already waits when the turn comes.
-      warmServerCache(videoId)
     },
     () => {
       // Silent: advancing into it resolves again, with an error then.

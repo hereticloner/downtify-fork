@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { resolveTrackUrl, warmServerCache } = vi.hoisted(() => ({
+const { resolveTrackUrl, resolveCachedUrl } = vi.hoisted(() => ({
   resolveTrackUrl: vi.fn(),
-  warmServerCache: vi.fn(),
+  resolveCachedUrl: vi.fn(),
 }))
 
 vi.mock('/src/model/streamResolve', () => ({
   resolveTrackUrl,
-  warmServerCache,
+  resolveCachedUrl,
 }))
 
 const audios = vi.hoisted(() => ({ list: [] }))
@@ -63,7 +63,11 @@ describe('streaming in the player queue', () => {
       url: `https://stream.example/${encodeURIComponent(track.title)}`,
       videoId: `vid-${track.title}`,
     }))
-    warmServerCache.mockReset()
+    resolveCachedUrl.mockReset()
+    resolveCachedUrl.mockImplementation(async (track) => ({
+      url: `/api/stream/file?video_id=vid-${track.title}`,
+      videoId: `vid-${track.title}`,
+    }))
     globalThis.window = {
       innerWidth: 1280,
       addEventListener: () => {},
@@ -122,27 +126,25 @@ describe('streaming in the player queue', () => {
     expect(player.isPlaying.value).toBe(false)
   })
 
-  it('warms the server cache for the next track', async () => {
-    player.playList([lib('A'), pending('B')])
+  it('retries a failed proxy stream through the cached-file endpoint', async () => {
+    player.playList([
+      {
+        ...pending('B'),
+        url: '/api/stream/proxy?video_id=vid-B',
+        video_id: 'vid-B',
+      },
+    ])
     await vi.waitFor(() => {
-      expect(warmServerCache).toHaveBeenCalledWith('vid-B')
+      expect(audios.list[0].play).toHaveBeenCalled()
     })
-  })
-
-  it('warms a track enqueued while the current one plays', async () => {
-    player.playList([lib('A')])
+    audios.list[0].fire('error')
     await vi.waitFor(() => {
-      expect(audios.list[0].src).toBe('/downloads/A.mp3')
+      expect(resolveCachedUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'B' })
+      )
     })
-    expect(warmServerCache).not.toHaveBeenCalled()
-    player.enqueue([pending('B')])
-    // The current track finishes loading: the new next one warms up.
-    audios.list[0].duration = 200
-    audios.list[0].fire('loadedmetadata')
-    audios.list[0].buffered = { length: 1, end: () => 200 }
-    audios.list[0].fire('progress')
     await vi.waitFor(() => {
-      expect(warmServerCache).toHaveBeenCalledWith('vid-B')
+      expect(audios.list[0].src).toBe('/api/stream/file?video_id=vid-B')
     })
   })
 

@@ -34,12 +34,25 @@ vi.mock('/src/model/library', () => ({
 }))
 
 import { isStreamingSong, playStream } from '../model/stream.js'
-import { resolveTrackUrl, videoIdFor } from '../model/streamResolve.js'
+import {
+  resolveCachedUrl,
+  resolveTrackUrl,
+  videoIdFor,
+} from '../model/streamResolve.js'
 
 describe('resolveTrackUrl', () => {
-  it('points at the server cache, never at YouTube', async () => {
+  it('points at the Range proxy, never at YouTube', async () => {
     await expect(
       resolveTrackUrl({ ...SONG, youtube_id: 'dQw4w9WgXcQ' })
+    ).resolves.toEqual({
+      url: '/api/stream/proxy?video_id=dQw4w9WgXcQ',
+      videoId: 'dQw4w9WgXcQ',
+    })
+  })
+
+  it('keeps the cached file behind the proxy for the fallback', async () => {
+    await expect(
+      resolveCachedUrl({ ...SONG, youtube_id: 'dQw4w9WgXcQ' })
     ).resolves.toEqual({
       url: '/api/stream/file?video_id=dQw4w9WgXcQ',
       videoId: 'dQw4w9WgXcQ',
@@ -50,7 +63,7 @@ describe('resolveTrackUrl', () => {
     await expect(
       resolveTrackUrl({ ...SONG, youtube_id: 'dQw4w9WgXcQ', duration: 224 })
     ).resolves.toEqual({
-      url: '/api/stream/file?video_id=dQw4w9WgXcQ&duration=224',
+      url: '/api/stream/proxy?video_id=dQw4w9WgXcQ&duration=224',
       videoId: 'dQw4w9WgXcQ',
     })
   })
@@ -94,8 +107,8 @@ describe('playStream', () => {
       cover_url: 'https://img/xl',
     }
     await expect(playStream(song)).resolves.toBe(true)
-    // The browser never touches YouTube: the server caches and serves
-    // (no direct-URL call happens at all).
+    // The browser never touches YouTube: the server resolves and proxies
+    // the audio (no direct-URL call happens at all).
     expect(playList).toHaveBeenCalledOnce()
     const [tracks, options] = playList.mock.calls[0]
     expect(tracks).toHaveLength(1)
@@ -105,7 +118,7 @@ describe('playStream', () => {
       title: 'Believe',
       artist: 'Cher',
       cover: 'https://img/xl',
-      url: '/api/stream/file?video_id=dQw4w9WgXcQ',
+      url: '/api/stream/proxy?video_id=dQw4w9WgXcQ',
     })
     expect(options).toEqual({ context: null })
   })

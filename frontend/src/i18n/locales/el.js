@@ -289,6 +289,7 @@ export default {
     resumeOnDevice: 'Τελευταία θέση: {device}',
     resumeEmpty: 'Δεν υπάρχει κάτι για συνέχιση ακόμη.',
     recentlyAdded: 'Πρόσφατες προσθήκες',
+    recentlyPlayed: 'Πρόσφατα ακουσμένα',
     playlists: 'Οι λίστες σου',
     kind: {
       album: 'Άλμπουμ',

@@ -110,12 +110,45 @@
           @resume="resumeListening"
         />
 
+        <!-- Recently played: library tracks and streams alike, so a
+             streamed song stays one tap away after it ends. -->
+        <section v-if="recentSongs.length" class="flex flex-col">
+          <div class="flex items-stretch border-b-2 border-line bg-surface-2">
+            <span
+              class="mono flex w-10 shrink-0 items-center justify-center border-r-2 border-line text-faint"
+              >01</span
+            >
+            <h2
+              class="eyebrow flex min-w-0 flex-1 items-center px-3 py-2 text-fg"
+            >
+              {{ t('home.recentlyPlayed') }}
+            </h2>
+            <button
+              type="button"
+              class="eyebrow flex items-center border-l-2 border-line px-3 text-muted transition-colors duration-100 hover:text-fg"
+              @click="recentTracks.clear()"
+            >
+              {{ t('common.clear') }}
+            </button>
+          </div>
+          <div class="border-l-2 border-line">
+            <SongRow
+              v-for="(song, i) in recentSongs"
+              :key="song.file || song.video_id || i"
+              :song="song"
+              :index="i"
+              :songs="recentSongs"
+              :context="{ type: 'recent', title: t('home.recentlyPlayed') }"
+            />
+          </div>
+        </section>
+
         <!-- Continue listening -->
         <section v-if="jumpBackIn.length" class="flex flex-col">
           <div class="flex items-stretch border-b-2 border-line bg-surface-2">
             <span
               class="mono flex w-10 shrink-0 items-center justify-center border-r-2 border-line text-faint"
-              >01</span
+              >02</span
             >
             <h2
               class="eyebrow flex min-w-0 flex-1 items-center px-3 py-2 text-fg"
@@ -164,7 +197,7 @@
           <div class="flex items-stretch border-b-2 border-line bg-surface-2">
             <span
               class="mono flex w-10 shrink-0 items-center justify-center border-r-2 border-line text-faint"
-              >02</span
+              >03</span
             >
             <h2
               class="eyebrow flex min-w-0 flex-1 items-center px-3 py-2 text-fg"
@@ -237,7 +270,7 @@
           <div class="flex items-stretch border-b-2 border-line bg-surface-2">
             <span
               class="mono flex w-10 shrink-0 items-center justify-center border-r-2 border-line text-faint"
-              >03</span
+              >04</span
             >
             <h2
               class="eyebrow flex min-w-0 flex-1 items-center px-3 py-2 text-fg"
@@ -456,11 +489,13 @@ import UiPanel from '/src/components/ui/UiPanel.vue'
 import UiProgress from '/src/components/ui/UiProgress.vue'
 import MediaTile from '/src/components/library/MediaTile.vue'
 import ResumeCard from '/src/components/library/ResumeCard.vue'
+import SongRow from '/src/components/search/SongRow.vue'
 import { useDownloadManager, useProgressTracker } from '/src/model/download'
 import { useHistory } from '/src/model/history'
 import { useLibrary } from '/src/model/library'
 import { usePlayer } from '/src/model/player'
 import { usePlaylistActions } from '/src/model/playlistActions'
+import { useRecentTracks } from '/src/model/recentTracks'
 import { useResume } from '/src/model/resume'
 import { useStats } from '/src/model/stats'
 import { useUi } from '/src/model/ui'
@@ -482,6 +517,7 @@ const dm = useDownloadManager()
 const playlistActions = usePlaylistActions()
 const statsStore = useStats()
 const resume = useResume()
+const recentTracks = useRecentTracks()
 const ui = useUi()
 
 const text = ref('')
@@ -546,6 +582,23 @@ const recentPlaylists = computed(() =>
     .filter((playlist) => itemTrackCount(playlist))
     .sort((a, b) => b.added - a.added)
     .slice(0, 6)
+)
+
+// Recently played, as song rows: a library file replays from the library,
+// a stream re-resolves by video id (see model/stream.js).
+const recentSongs = computed(() =>
+  recentTracks.recent.value.slice(0, 8).map((track) => ({
+    name: track.title || '',
+    artists: track.artist ? [track.artist] : [],
+    artist: track.artist || '',
+    album_name: track.album || '',
+    cover_url: track.cover || '',
+    duration: Number(track.duration) || 0,
+    file: track.file || '',
+    video_id: track.video_id || '',
+    youtube_id: track.video_id || '',
+    inLibrary: !!track.file,
+  }))
 )
 
 const jumpBackIn = computed(() =>

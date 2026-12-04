@@ -1169,6 +1169,9 @@ class AppState:
     # The on-disk cache of streamed audio (see downtify/stream.py):
     # opened at startup, serves GET /api/stream/file.
     stream_cache: Optional[StreamCache] = None
+    # Resolved direct-URL cache (see downtify/stream_proxy.py): serves
+    # GET /api/stream/proxy without re-running yt-dlp per request.
+    stream_urls: Any = None
     # Per-user byte counters (see downtify/traffic.py); opened at
     # startup, counts what the server fetched upstream per account.
     traffic: Optional[TrafficCounters] = None

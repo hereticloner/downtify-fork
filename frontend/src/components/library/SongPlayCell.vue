@@ -62,6 +62,8 @@ const props = defineProps({
   queue: { type: Array, default: () => [] },
   // The player's "playing from".
   context: { type: Object, default: null },
+  // The whole result list, so a mixed queue streams through to the end.
+  songs: { type: Array, default: null },
 })
 
 const { t } = useI18n()

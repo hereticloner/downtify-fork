@@ -1047,6 +1047,7 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], str]] = [
             CLIENT,
         ),
         (_READ, r'^/api/stream/file$', CLIENT),
+        (_READ, r'^/api/stream/(proxy|warm)$', CLIENT),
         (_m('POST'), r'^/api/stream/prefetch$', CLIENT),
         (_m('POST'), r'^/api/download/(url|batch|album)$', CLIENT),
         (_READ, r'^/api/queue$', CLIENT),

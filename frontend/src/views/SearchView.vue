@@ -185,6 +185,8 @@
                 :key="song.song_id || song.url"
                 :song="song"
                 :index="i"
+                :songs="visibleSongs"
+                :context="{ type: 'search', title: search.query.value }"
               />
             </div>
             <button

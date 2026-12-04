@@ -60,6 +60,7 @@ from downtify import (
     spotify_history,
     spotify_sync,
     spotify_sync_api,
+    stream_proxy,
     trash_routes,
 )
 from downtify.activity import ActivityLog
@@ -515,6 +516,9 @@ def _open_library_stores(monitor_db_path: Path) -> bool:
     # The on-disk cache of streamed audio (downtify/stream.py): what
     # GET /api/stream/file serves.
     api.state.stream_cache = stream_cache_from_env(DATABASE_DIR)
+    # Resolved direct URLs for GET /api/stream/proxy (see
+    # downtify/stream_proxy.py): cached so a repeat play skips yt-dlp.
+    api.state.stream_urls = stream_proxy.DirectUrlCache()
     api.state.cover_thumbs = CoverThumbs(DATABASE_DIR / 'cover_thumbs')
     api.state.discover = DiscoverStore(library_db)
     api.state.cover_cache = CoverArtCache(DATABASE_DIR / 'cover_cache')
@@ -1058,6 +1062,7 @@ def build_app() -> FastAPI:
     app.include_router(download_failure_routes.router)
     app.include_router(playback_routes.router)
     app.include_router(mobile_routes.router)
+    app.include_router(stream_proxy.router)
     app.include_router(trash_routes.router)
     app.include_router(download_policy_routes.router)
     from downtify.collections_api import (  # noqa: PLC0415

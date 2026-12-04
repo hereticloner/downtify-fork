@@ -4,18 +4,19 @@ icon: lucide/radio
 
 # Streaming & Similar Tracks
 
-Downtify can hand out a track's **full audio** without downloading it into your library, and it can find **tracks that sound like one you name**. Both are backend endpoints today — the web UI for them is not part of this build yet, so they are aimed at third-party clients and at the web UI that will sit on top of them.
+Downtify can hand out a track's **full audio** without downloading it into your library, and it can find **tracks that sound like one you name**. The web player streams every search result, artist top song and similar track this way; the same endpoints serve third-party clients.
 
 ## Streaming a track that isn't downloaded
 
 A song that is in a playlist or a search result but not in your library can still be played in full. The server resolves it to a YouTube video and serves the audio itself.
 
-Two shapes, both taking the song's YouTube `video_id`:
+Three shapes, all taking the song's YouTube `video_id`:
 
-- `GET /api/stream/file` — the audio **downloaded once** into `/data/stream_cache` and served from this server with seeking support. This is the one to use: it keeps working where the client itself can't reach YouTube (or only slowly), because the only YouTube traffic is server-side. The second play of a track never touches YouTube at all.
+- `GET /api/stream/proxy` — the audio **as it arrives**, for the web player. The server forwards the browser's `Range` header to YouTube, so playback starts on the first chunk and seeking works without waiting for a download. The resolved URL is cached for 30 minutes and refreshed once when YouTube answers `403`.
+- `GET /api/stream/file` — the audio **downloaded once** into `/data/stream_cache` and served from this server with seeking support. Slower to start, but it keeps working where the client itself can't reach YouTube (or only slowly), because the only YouTube traffic is server-side. The player falls back to it when the proxy fails mid-track.
 - `GET /api/stream` — a **fresh direct URL** to YouTube's audio for the same video. Short-lived and bound to the server's network: fetch it on demand, never cache or persist it. Meant for clients that can reach YouTube themselves.
 
-`POST /api/stream/prefetch` starts caching a video's audio in the background (`{"video_id": "..."}`) without waiting for it — so the next track can be warmed up while the current one is still loading.
+`GET /api/stream/warm` resolves a video's URL without playing it, and `POST /api/stream/prefetch` starts caching a video's audio in the background — so the next track can be warmed up while the current one is still loading.
 
 ::: tip Concurrent requests share one download
 Two requests for the same video that arrive together are served from **one** download, not two. A request that is cancelled (the client moved on) only stops the download once nobody else is waiting for it.

@@ -272,6 +272,7 @@ export default {
     resumeOnDevice: 'Last position: {device}',
     resumeEmpty: 'Nothing to resume yet.',
     recentlyAdded: 'Recently added',
+    recentlyPlayed: 'Recently played',
     playlists: 'Your playlists',
     kind: {
       album: 'Album',

@@ -200,6 +200,15 @@ function prefetchStream(videoId) {
   return API.post('/api/stream/prefetch', { video_id: videoId })
 }
 
+// Resolve a video's direct URL on the server ahead of playback, so the
+// first byte arrives at once (see downtify/stream_proxy.py).
+function warmStream(videoId, duration = 0) {
+  return API.get('/api/stream/warm', {
+    params: { video_id: videoId, duration },
+    quiet: true,
+  })
+}
+
 // ── Artist photo & banner ───────────────────────────────────────────
 function getArtistArt(name) {
   return API.get('/api/artists/art', { params: { name } })
@@ -1130,6 +1139,7 @@ export default {
   getSimilarTracks,
   getStreamUrl,
   prefetchStream,
+  warmStream,
   recordListen,
   clearListens,
   getBlockedArtists,

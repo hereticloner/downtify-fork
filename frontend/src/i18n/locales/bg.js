@@ -275,6 +275,7 @@ export default {
     resumeOnDevice: 'Последна позиция: {device}',
     resumeEmpty: 'Още няма нищо за продължаване.',
     recentlyAdded: 'Наскоро добавени',
+    recentlyPlayed: 'Наскоро слушани',
     playlists: 'Твоите плейлисти',
     kind: {
       album: 'Албум',
