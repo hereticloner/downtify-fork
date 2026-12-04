@@ -29,21 +29,17 @@
       />
     </button>
     <template v-else>
-      <span
-        class="tabular max-sm:hidden"
-        :class="playable ? 'group-hover:hidden' : ''"
-        >{{ index + 1 }}</span
-      >
       <button
         v-if="playable"
         type="button"
-        class="text-fg sm:hidden sm:group-hover:block"
+        class="flex size-6 items-center justify-center border border-line-2 text-fg transition-colors duration-100 hover:border-line hover:bg-surface-2"
         :aria-label="playLabel"
-        :title="track ? '' : t('actions.previewLabel')"
+        :title="playLabel"
         @click.stop="toggle"
       >
-        <AppIcon name="play" :size="13" />
+        <AppIcon name="play" :size="12" />
       </button>
+      <span v-else class="tabular max-sm:hidden">{{ index + 1 }}</span>
     </template>
   </span>
 </template>
@@ -53,7 +49,6 @@ import AppIcon from '../ui/AppIcon.vue'
 import EqBars from '../ui/EqBars.vue'
 import { usePlayer } from '/src/model/player'
 import { useSongPlay } from '/src/model/songPlay'
-import { useI18n } from '/src/i18n'
 
 const props = defineProps({
   song: { type: Object, required: true },
@@ -66,7 +61,6 @@ const props = defineProps({
   songs: { type: Array, default: null },
 })
 
-const { t } = useI18n()
 const player = usePlayer()
 const {
   track,

@@ -211,10 +211,12 @@
             <li
               v-for="row in visibleRows"
               :key="row.key"
-              class="relative flex h-14 items-center gap-3 border-b border-line-2 px-3 transition-colors duration-100 last:border-b-0"
+              class="relative flex h-14 cursor-pointer items-center gap-3 border-b border-line-2 px-3 transition-colors duration-100 last:border-b-0"
               :class="
                 selected.has(row.key) ? 'bg-surface-2' : 'hover:bg-surface-2'
               "
+              :title="t('actions.playItem', { name: row.song.name })"
+              @click="playRow(row)"
             >
               <span
                 v-if="selected.has(row.key)"
@@ -232,7 +234,7 @@
                     ? 'border-line bg-invert text-on-invert'
                     : 'border-line-3 hover:border-line'
                 "
-                @click="toggle(row.key)"
+                @click.stop="toggle(row.key)"
               >
                 <AppIcon
                   v-if="selected.has(row.key)"
@@ -271,7 +273,7 @@
               >
                 {{ row.song.duration ? formatDuration(row.song.duration) : '' }}
               </span>
-              <div class="flex w-28 shrink-0 justify-end">
+              <div class="flex w-28 shrink-0 justify-end" @click.stop>
                 <DownloadState :song="row.song" />
               </div>
             </li>
@@ -457,6 +459,17 @@ function playAll() {
 function toggleAll() {
   if (playingAll.value) player.toggle()
   else playAll()
+}
+
+// One row: the whole list joins the queue, starting here.
+function playRow(row) {
+  const songs = details.value?.tracks || []
+  if (!songs.length) return
+  actions.play(
+    songs.map((song) => songToPlayerTrack(song, library.findTrack)),
+    row.index,
+    playContext.value
+  )
 }
 
 // Playlist Monitor has no Deezer support: watching a Deezer playlist or
