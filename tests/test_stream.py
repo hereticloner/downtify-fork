@@ -373,3 +373,19 @@ def test_stream_cache_from_env_reads_limits(tmp_path, monkeypatch):
     cache = stream.stream_cache_from_env(tmp_path)
     assert cache._dir == tmp_path / 'stream_cache'
     assert cache._max_bytes == 10 * 1024**2
+
+
+def test_stream_resolution_uses_the_short_client_list(monkeypatch):
+    monkeypatch.delenv('DOWNTIFY_YT_PLAYER_CLIENTS', raising=False)
+    clients = stream._ydl_options()['extractor_args']['youtube'][
+        'player_client'
+    ]
+    assert clients == ['android', 'mweb', 'web']
+
+
+def test_stream_resolution_honours_the_client_override(monkeypatch):
+    monkeypatch.setenv('DOWNTIFY_YT_PLAYER_CLIENTS', 'tv, web')
+    clients = stream._ydl_options()['extractor_args']['youtube'][
+        'player_client'
+    ]
+    assert clients == ['tv', 'web']

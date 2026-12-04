@@ -44,6 +44,13 @@ from .downloader import (
 #: without touching the network.
 VIDEO_ID_RE = re.compile(r'^[A-Za-z0-9_-]{11}$')
 
+#: Clients tried when resolving a single stream URL. yt-dlp tries them
+#: one after another, and the downloader's longer list costs 20+ seconds
+#: when the first few fail - felt on the first tap. These are the ones
+#: that still hand out an audio URL (Android first: fastest by far).
+#: ``DOWNTIFY_YT_PLAYER_CLIENTS`` still overrides this.
+_STREAM_CLIENTS = ('android', 'mweb', 'web')
+
 _TIMEOUT = 30
 
 
@@ -54,6 +61,14 @@ def clean_video_id(video_id: str) -> str:
     if not VIDEO_ID_RE.fullmatch(candidate):
         raise ValueError(f'Not a YouTube video id: {candidate[:32]!r}')
     return candidate
+
+
+def _yt_stream_clients() -> list[str]:
+    """The client list for resolving streams: short unless configured."""
+
+    if os.getenv('DOWNTIFY_YT_PLAYER_CLIENTS', '').strip():
+        return _yt_player_clients()
+    return list(_STREAM_CLIENTS)
 
 
 def _ydl_options() -> dict[str, Any]:
@@ -73,7 +88,7 @@ def _ydl_options() -> dict[str, Any]:
         'noplaylist': True,
         'nocheckcertificate': True,
         'socket_timeout': _TIMEOUT,
-        'extractor_args': {'youtube': {'player_client': _yt_player_clients()}},
+        'extractor_args': {'youtube': {'player_client': _yt_stream_clients()}},
         'remote_components': ['ejs:github'],
     }
     if os.getenv('DOWNTIFY_FORCE_IPV4', '').strip() in {'1', 'true', 'yes'}:
