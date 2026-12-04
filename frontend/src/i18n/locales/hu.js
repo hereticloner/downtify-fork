@@ -402,6 +402,9 @@ export default {
     credits: 'Közreműködők',
   },
   link: {
+    downloadAsAlbum: 'Letöltés albumként',
+    downloadAsAlbumHint:
+      'A lejátszási listát egyetlen válogatásalbumként menti a Various Artists alá.',
     resolving: 'Link beolvasása…',
     failed: 'Nem sikerült megnyitni a linket',
     untitled: 'Névtelen',

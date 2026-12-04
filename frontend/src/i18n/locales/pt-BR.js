@@ -405,6 +405,9 @@ export default {
     credits: 'Créditos',
   },
   link: {
+    downloadAsAlbum: 'Baixar como álbum',
+    downloadAsAlbumHint:
+      'Salva a playlist como um álbum de compilação em Various Artists.',
     resolving: 'Lendo o link…',
     failed: 'Não foi possível abrir este link',
     untitled: 'Sem título',

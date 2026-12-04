@@ -18,6 +18,7 @@ from mutagen.id3 import (
     APIC,
     ID3,
     TALB,
+    TCMP,
     TCON,
     TDRC,
     TIT2,
@@ -1354,6 +1355,7 @@ def embed_metadata(
     recording_date = _recording_date_for_tags(song)
     genre = (song.get('genre') or '').strip()
     release_type = _release_type_for_tags(song)
+    compilation = bool(song.get('compilation'))
     if not download_cover:
         cover_bytes = None
     elif cover_bytes is None:
@@ -1402,6 +1404,7 @@ def embed_metadata(
             track_number,
             album_track_total,
             release_type,
+            compilation=compilation,
         )
     elif suffix in {'m4a', 'mp4', 'aac'}:
         _tag_mp4(
@@ -1416,6 +1419,7 @@ def embed_metadata(
             track_number,
             album_track_total,
             release_type,
+            compilation=compilation,
         )
     elif suffix == 'flac':
         _tag_flac(
@@ -1430,6 +1434,7 @@ def embed_metadata(
             track_number,
             album_track_total,
             release_type,
+            compilation=compilation,
         )
     elif suffix in {'ogg', 'oga'}:
         _tag_ogg_vorbis(
@@ -1444,6 +1449,7 @@ def embed_metadata(
             track_number,
             album_track_total,
             release_type,
+            compilation=compilation,
         )
     elif suffix == 'opus':
         _tag_opus(
@@ -1458,6 +1464,7 @@ def embed_metadata(
             track_number,
             album_track_total,
             release_type,
+            compilation=compilation,
         )
 
 
@@ -1473,6 +1480,7 @@ def _tag_mp3(
     track_number: Optional[int],
     album_track_total: Optional[int],
     release_type: str = '',
+    compilation: bool = False,
 ) -> None:
     audio = MP3(str(path), ID3=ID3)
     if audio.tags is None:
@@ -1512,6 +1520,8 @@ def _tag_mp3(
                 text=release_type,
             )
         )
+    if compilation:
+        audio.tags.add(TCMP(encoding=3, text='1'))
     if cover_bytes:
         audio.tags.add(
             APIC(
@@ -1545,6 +1555,7 @@ def _tag_mp4(
     track_number: Optional[int],
     album_track_total: Optional[int],
     release_type: str = '',
+    compilation: bool = False,
 ) -> None:
     audio = MP4(str(path))
     audio['\xa9nam'] = title
@@ -1567,6 +1578,8 @@ def _tag_mp4(
         audio['----:com.apple.iTunes:MusicBrainz Album Type'] = [
             MP4FreeForm(release_type.encode('utf-8'))
         ]
+    if compilation:
+        audio['cpil'] = True
     if cover_bytes:
         audio['covr'] = [
             MP4Cover(cover_bytes, imageformat=MP4Cover.FORMAT_JPEG)
@@ -1586,6 +1599,7 @@ def _tag_flac(
     track_number: Optional[int],
     album_track_total: Optional[int],
     release_type: str = '',
+    compilation: bool = False,
 ) -> None:
     audio = FLAC(str(path))
     audio['title'] = title
@@ -1607,6 +1621,8 @@ def _tag_flac(
         audio['genre'] = genre
     if release_type:
         audio['releasetype'] = release_type
+    if compilation:
+        audio['COMPILATION'] = '1'
     if cover_bytes:
         picture = Picture()
         picture.data = cover_bytes
@@ -1629,6 +1645,7 @@ def _tag_ogg_vorbis(
     track_number: Optional[int],
     album_track_total: Optional[int],
     release_type: str = '',
+    compilation: bool = False,
 ) -> None:
     audio = OggVorbis(str(path))
     _apply_vorbis_comments(
@@ -1643,6 +1660,7 @@ def _tag_ogg_vorbis(
         track_number,
         album_track_total,
         release_type,
+        compilation=compilation,
     )
     audio.save()
 
@@ -1659,6 +1677,7 @@ def _tag_opus(
     track_number: Optional[int],
     album_track_total: Optional[int],
     release_type: str = '',
+    compilation: bool = False,
 ) -> None:
     audio = OggOpus(str(path))
     _apply_vorbis_comments(
@@ -1673,6 +1692,7 @@ def _tag_opus(
         track_number,
         album_track_total,
         release_type,
+        compilation=compilation,
     )
     audio.save()
 
@@ -1689,6 +1709,7 @@ def _apply_vorbis_comments(
     track_number: Optional[int],
     album_track_total: Optional[int],
     release_type: str = '',
+    compilation: bool = False,
 ):
     audio['title'] = title
     if artists:
@@ -1707,6 +1728,8 @@ def _apply_vorbis_comments(
         audio['date'] = year
     if release_type:
         audio['RELEASETYPE'] = release_type
+    if compilation:
+        audio['COMPILATION'] = '1'
     if genre:
         audio['genre'] = genre
     if cover_bytes:

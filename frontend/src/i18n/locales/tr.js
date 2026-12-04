@@ -403,6 +403,9 @@ export default {
     credits: 'Katkıda bulunanlar',
   },
   link: {
+    downloadAsAlbum: 'Albüm olarak indir',
+    downloadAsAlbumHint:
+      'Çalma listesini Various Artists altında tek bir derleme albümü olarak kaydeder.',
     resolving: 'Bağlantı okunuyor…',
     failed: 'Bu bağlantı açılamadı',
     untitled: 'Adsız',

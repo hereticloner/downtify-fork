@@ -137,6 +137,16 @@
             >
               {{ t('link.redownloadAll') }}
             </UiButton>
+            <UiButton
+              v-if="details.kind === 'playlist'"
+              size="lg"
+              icon="disc"
+              :title="t('link.downloadAsAlbumHint')"
+              :loading="submitting"
+              @click="download(details.tracks, { asAlbum: true })"
+            >
+              {{ t('link.downloadAsAlbum') }}
+            </UiButton>
           </template>
           <UiButton
             v-if="watchable"
@@ -492,7 +502,7 @@ function toggle(key) {
   selected.value = next
 }
 
-async function download(songs) {
+async function download(songs, { asAlbum = false } = {}) {
   if (!songs.length) return
   submitting.value = true
   try {
@@ -505,6 +515,9 @@ async function download(songs) {
     }))
     const count = await dm.fromSongs(withOrder, {
       playlistUrl: isPlaylist ? url.value : '',
+      playlistName: asAlbum ? details.value.name : '',
+      coverUrl: asAlbum ? details.value.cover_url : '',
+      asAlbum,
     })
     selected.value = new Set()
     ui.toast(t('toast.queuedTracks', { count, name: details.value.name }), {

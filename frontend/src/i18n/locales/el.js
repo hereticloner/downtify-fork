@@ -413,6 +413,9 @@ export default {
     credits: 'Συντελεστές',
   },
   link: {
+    downloadAsAlbum: 'Λήψη ως άλμπουμ',
+    downloadAsAlbumHint:
+      'Αποθηκεύει τη λίστα αναπαραγωγής ως ένα άλμπουμ συλλογής στο Various Artists.',
     resolving: 'Ανάγνωση συνδέσμου…',
     failed: 'Δεν ήταν δυνατό το άνοιγμα του συνδέσμου',
     untitled: 'Χωρίς τίτλο',

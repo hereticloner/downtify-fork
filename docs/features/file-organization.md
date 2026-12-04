@@ -36,6 +36,15 @@ downloads/
 
 This structure is compatible with media servers (Jellyfin, Navidrome, Plex) and library managers (Beets) that expect an `Artist/Song.ext` folder layout.
 
+## Downloading a playlist as an album
+
+To keep a playlist together as one album instead (handy for Plex and other servers that ignore M3U playlists), open its link and use **Download as an album**. Every song of the playlist is downloaded and tagged as one album:
+
+- **Album** is the playlist's name and **Album artist** is "Various Artists", with the compilation flag (`TCMP` in MP3, `COMPILATION` in FLAC/Ogg/Opus, `cpil` in M4A), so media servers show a single album. Each song keeps its own artist, title and year.
+- Tracks are numbered in playlist order, and the playlist's picture becomes the album cover.
+- On disk the album gets one folder: `Various Artists/<playlist>/` with **Organize by artist** and **Organize by album** on (`Various Artists/` with only the first), `<playlist>/` otherwise.
+- A song the library already has on another album is downloaded again into this one, so the album is complete. With **Download again if the file exists** off, only a song already in the album's folder is skipped.
+
 ## M3U and artist folders
 
 When *Organize by artist* is on and you download a Spotify playlist with M3U generation also enabled, the M3U is placed in `<downloads>/Playlists/<playlist-name>.m3u` rather than inside the playlist subfolder. This is because the tracks are now spread across multiple artist folders. The relative paths inside the M3U still resolve correctly regardless of where you mount the library.

@@ -397,6 +397,9 @@ export default {
     credits: 'Участници',
   },
   link: {
+    downloadAsAlbum: 'Изтегли като албум',
+    downloadAsAlbumHint:
+      'Запазва плейлиста като един компилационен албум под Various Artists.',
     resolving: 'Четене на линка…',
     failed: 'Линкът не може да бъде отворен',
     untitled: 'Без заглавие',

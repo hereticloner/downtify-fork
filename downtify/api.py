@@ -338,6 +338,7 @@ from . import (
     stream,
 )
 from .activity import ActivityLog, NowPlaying, describe_user_agent
+from .album_artist import PLAYLIST_ALBUM, as_playlist_album
 from .auth import (
     AuthStore,
     PairingStore,
@@ -3055,6 +3056,16 @@ def _register_job(
     return song_id
 
 
+def _existing_track_index(song: dict[str, Any]) -> Any:
+    """The index used to skip an existing file, or ``None`` for album copies.
+
+    A playlist saved as an album wants its own copy of a song the library
+    has elsewhere, so only a file already in the album counts.
+    """
+
+    return None if song.get(PLAYLIST_ALBUM) else state.track_index
+
+
 async def _run_download(
     song: dict[str, Any],
     song_id: str,
@@ -3142,7 +3153,7 @@ async def _run_download(
                         state.downloader,
                         song,
                         subdir=subdir,
-                        track_index=state.track_index,
+                        track_index=_existing_track_index(song),
                     )
                     if existing_hit:
                         existing, skip_message = existing_hit
@@ -3606,6 +3617,7 @@ async def _process_batch(
     *,
     batch_id: Optional[int] = None,
     cover_url: Optional[str] = None,
+    as_album: bool = False,
 ) -> None:
     # Resolve the playlist name up-front so all tracks land in a single,
     # per-playlist sub-folder. Loose batches (e.g. albums or unrelated
@@ -3646,6 +3658,10 @@ async def _process_batch(
             batch_id,
             playlist_name,
         )
+
+    if as_album and playlist_name:
+        # In place: the queue's jobs hold these very dicts.
+        as_playlist_album(songs, playlist_name, cover_url or '')
 
     # A per-song delay only makes sense when there's a "next" song to
     # wait for; skip it entirely for a lone track so a single download
@@ -4490,6 +4506,7 @@ async def _submit_playlist_batch(
     batch_id: Optional[int] = None,
     playlist_name: Optional[str] = None,
     cover_url: Optional[str] = None,
+    as_album: bool = False,
 ) -> dict[str, Any]:
     valid_songs: list[dict[str, Any]] = []
     job_ids: list[str] = []
@@ -4516,6 +4533,7 @@ async def _submit_playlist_batch(
             playlist_name,
             batch_id=batch_id,
             cover_url=cover_url,
+            as_album=as_album,
         ),
         name='playlist-batch',
     )
@@ -4553,6 +4571,8 @@ async def download_batch_endpoint(request: Request) -> dict[str, Any]:
     # directly instead of us deriving them from playlist_url.
     playlist_name = str(payload.get('playlist_name') or '') or None
     cover_url = str(payload.get('cover_url') or '') or None
+    # Save the playlist as one album (see album_artist.as_playlist_album).
+    as_album = payload.get('as_album') is True
     first_song = next((s for s in songs if isinstance(s, dict)), {})
     await log_activity(
         request,
@@ -4588,6 +4608,7 @@ async def download_batch_endpoint(request: Request) -> dict[str, Any]:
         batch_id=batch_id,
         playlist_name=playlist_name,
         cover_url=cover_url,
+        as_album=as_album,
     )
 
 

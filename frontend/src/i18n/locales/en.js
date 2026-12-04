@@ -394,6 +394,9 @@ export default {
     credits: 'Credits',
   },
   link: {
+    downloadAsAlbum: 'Download as album',
+    downloadAsAlbumHint:
+      'Saves the playlist as one compilation album under Various Artists.',
     resolving: 'Reading the link…',
     failed: "Couldn't open this link",
     untitled: 'Untitled',
