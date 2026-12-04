@@ -30,10 +30,15 @@ function checkMonitoredPlaylist(id) {
   return API.post(`/api/monitor/playlists/${id}/check`)
 }
 
+function previewMonitoredPlaylist(id) {
+  return API.post(`/api/monitor/playlists/${id}/preview`)
+}
+
 export default {
   listMonitoredPlaylists,
   addMonitoredPlaylist,
   updateMonitoredPlaylist,
   deleteMonitoredPlaylist,
   checkMonitoredPlaylist,
+  previewMonitoredPlaylist,
 }

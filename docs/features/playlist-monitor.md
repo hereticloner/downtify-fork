@@ -145,6 +145,10 @@ Beside **last checked**, each row carries a badge saying when the watch is **nex
 
 The bar follows real downloads: each track the sweep tries (downloaded, already linked from the library or failed) moves it one step. The watch list itself keeps using those live counts — the row doesn't jump around while it's checking.
 
+### Previewing a check
+
+**Preview** in a watch's **⋯** menu lists what the next check would download right now — the new tracks of a playlist, or the releases of an artist — without downloading anything. It reads the playlist or discography and compares it with what the watch already recorded and with the library, and writes nothing: closing the dialog leaves the watch exactly as it was. **Check now** in the dialog runs the real check.
+
 ### Editing a watch
 
 Click a watch's name or its **Edit** button. The dialog shows the full link being followed, with **Copy link** and **Open original**, plus when the watch was added, when it was last checked and how many tracks or releases it has. You can change:

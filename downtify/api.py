@@ -300,7 +300,7 @@ from collections.abc import Collection
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from fastapi import (
     APIRouter,
@@ -441,6 +441,7 @@ from .monitor import (
     fetch_playlist,
     normalize_release_types,
     parse_playlist_url,
+    preview_watch,
 )
 from .navidrome import _effective_navidrome_settings, cache_navidrome_song_id
 from .navidrome_index import NavidromeIndex
@@ -500,6 +501,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     'external_sync_delay_seconds': 0,
     'cover_resolution': providers.DEFAULT_COVER_RESOLUTION,
     'download_cover_art': True,
+    'write_replaygain': False,
     'overwrite_existing_files': True,
     'organize_by_artist': True,
     'organize_by_album': True,
@@ -854,6 +856,29 @@ def _validate_scrobbling_settings(scrobbling: dict[str, Any]) -> None:
         raise HTTPException(status_code=400, detail=detail)
 
 
+def _validate_spotify_redirect(redirect_uri: str) -> None:
+    """Reject a redirect URI Spotify would never send the code to anyway.
+
+    It is saved and used verbatim, so a ``javascript:`` or a URL with
+    embedded credentials has no business here; it would only turn the
+    connect flow into a way to hand the authorization code somewhere else.
+    """
+
+    if not redirect_uri:
+        return
+    parsed = urlparse(redirect_uri)
+    if parsed.scheme not in {'http', 'https'} or not parsed.netloc:
+        raise HTTPException(
+            status_code=400,
+            detail='The Spotify redirect URI must be an http(s) URL',
+        )
+    if parsed.username or parsed.password:
+        raise HTTPException(
+            status_code=400,
+            detail='The Spotify redirect URI must not embed credentials',
+        )
+
+
 def _clean_spotify_mirror(value: Any) -> dict[str, Any]:
     """Coerce a spotify_mirror block to the stored shape."""
 
@@ -897,6 +922,7 @@ def _validate_spotify_mirror_settings(mirror: dict[str, Any]) -> None:
     if not mirror.get('client_id'):
         detail = 'A Spotify client id is required when enabled'
         raise HTTPException(status_code=400, detail=detail)
+    _validate_spotify_redirect(str(mirror.get('redirect_uri') or ''))
     # The history import (downtify.spotify_history) needs a connection
     # that was authorized for it: the scope was added to the connect
     # flow after some accounts were, so an old token answers 403 forever.
@@ -6543,6 +6569,10 @@ async def update_settings_endpoint(
                 state.downloader.overwrite_existing_files = bool(
                     payload['overwrite_existing_files']
                 )
+            if 'write_replaygain' in payload:
+                state.downloader.write_replaygain = bool(
+                    payload['write_replaygain']
+                )
         if 'max_parallel_downloads' in payload:
             state.download_semaphore = asyncio.Semaphore(
                 state.settings['max_parallel_downloads']
@@ -7932,6 +7962,22 @@ async def delete_monitor_playlist(playlist_id: int) -> dict[str, Any]:
             status_code=404, detail='Monitored playlist not found'
         )
     return {'deleted': True, 'id': playlist_id}
+
+
+@router.post('/api/monitor/playlists/{playlist_id}/preview')
+async def preview_monitored_playlist(playlist_id: int) -> dict[str, Any]:
+    """What a check would download right now, without downloading."""
+    db = _require_monitor_db()
+    playlist = await asyncio.to_thread(db.get_playlist, playlist_id)
+    if playlist is None:
+        raise HTTPException(
+            status_code=404, detail='Monitored playlist not found'
+        )
+    if state.downloader is None:
+        raise ApiError(500, 'download.not_ready', 'Downloader not ready')
+    return await preview_watch(
+        playlist, db, state.downloader, library_stores()
+    )
 
 
 @router.post('/api/monitor/playlists/{playlist_id}/check')

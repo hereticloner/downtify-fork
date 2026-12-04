@@ -1499,6 +1499,90 @@ def _check_error_reason(exc: BaseException) -> str:
     return text[:_ERROR_REASON_CHARS] or type(exc).__name__
 
 
+async def preview_watch(
+    playlist: MonitoredPlaylist,
+    db: PlaylistMonitorDB,
+    downloader: Downloader,
+    library: Optional[LibraryStores] = None,
+) -> dict[str, Any]:
+    """What a check of *playlist* would download now, without downloading.
+
+    Nothing is written: no track is marked, no library file is touched,
+    no download starts. A playlist returns the tracks it does not know
+    yet and the library does not have; an artist returns the releases
+    whose tracklists a check would fetch.
+    """
+
+    library = library or LibraryStores()
+
+    if playlist.kind == KIND_ARTIST:
+        try:
+            albums = await asyncio.to_thread(
+                providers.artist_albums_from_channel_id, playlist.spotify_id
+            )
+        except Exception:
+            logger.exception(
+                'Preview failed to fetch discography for artist {}',
+                playlist.spotify_id,
+            )
+            return {'kind': KIND_ARTIST, 'releases': [], 'tracks': []}
+        wanted = set((playlist.release_types or ALL_RELEASE_TYPES).split(','))
+        seen = await asyncio.to_thread(db.get_seen_album_ids, playlist.id)
+        releases = [
+            {
+                'album_id': album.get('album_id'),
+                'name': album.get('name') or '',
+                'release_type': release_type_of(album),
+                'cover_url': album.get('cover_url') or '',
+                'url': album.get('url') or '',
+            }
+            for album in albums
+            if album.get('album_id')
+            and album['album_id'] not in seen
+            and release_type_of(album) in wanted
+        ]
+        return {
+            'kind': KIND_ARTIST,
+            'releases': releases,
+            'tracks': [],
+            'baseline_pending': bool(playlist.baseline_pending),
+        }
+
+    from_spotify = playlist.source == SOURCE_SPOTIFY
+    fetch_tracks = (
+        spotify.playlist_tracks_from_id
+        if from_spotify
+        else providers.playlist_tracks_from_id
+    )
+    try:
+        tracks = await asyncio.to_thread(fetch_tracks, playlist.spotify_id)
+    except Exception:
+        logger.exception(
+            'Preview failed to fetch playlist {}', playlist.spotify_id
+        )
+        return {'kind': KIND_PLAYLIST, 'tracks': [], 'releases': []}
+
+    known = await asyncio.to_thread(db.get_track_filenames, playlist.id)
+    wanted: list[dict[str, Any]] = []
+    for track in tracks:
+        tid = track.get('song_id')
+        if not tid or tid in known:
+            continue
+        # Read-only library check: unlike a real check, a stale index
+        # entry must not be forgotten here.
+        if library.track_index is not None:
+            if library.track_index.lookup(normalize_spotify_track_id(track)):
+                continue
+        wanted.append({
+            'song_id': tid,
+            'name': track.get('name') or '',
+            'artists': track.get('artists') or [],
+            'album_name': track.get('album_name') or '',
+            'duration': track.get('duration'),
+        })
+    return {'kind': KIND_PLAYLIST, 'tracks': wanted, 'releases': []}
+
+
 async def check_watch(
     playlist: MonitoredPlaylist,
     db: PlaylistMonitorDB,

@@ -426,6 +426,72 @@
       @close="editing = null"
       @saved="onSaved"
     />
+
+    <UiModal
+      :open="!!previewWatch"
+      :title="t('monitor.previewTitle', { name: previewWatch?.name || '' })"
+      :description="t('monitor.previewHint')"
+      width="sm:max-w-2xl"
+      @close="closePreview"
+    >
+      <div v-if="previewLoading" class="flex flex-col gap-2">
+        <UiSkeleton class="h-4 w-full" />
+        <UiSkeleton class="h-4 w-5/6" />
+        <UiSkeleton class="h-4 w-2/3" />
+      </div>
+      <p v-else-if="previewError" class="text-sm text-danger">
+        {{ previewError }}
+      </p>
+      <template v-else>
+        <p v-if="previewEmpty" class="text-sm text-muted">
+          {{ t('monitor.previewEmpty') }}
+        </p>
+        <ul v-else-if="previewTracks.length" class="flex flex-col">
+          <li
+            v-for="track in previewTracks"
+            :key="track.song_id"
+            class="flex items-baseline gap-3 border-b border-line-2 py-2 last:border-b-0"
+          >
+            <span class="mono text-faint">{{
+              previewTracks.indexOf(track) + 1
+            }}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm">{{ track.name }}</span>
+              <span class="block truncate text-[12px] text-muted">{{
+                (track.artists || []).join(', ')
+              }}</span>
+            </span>
+          </li>
+        </ul>
+        <ul v-else class="flex flex-col">
+          <li
+            v-for="release in previewReleases"
+            :key="release.album_id"
+            class="flex items-baseline gap-3 border-b border-line-2 py-2 last:border-b-0"
+          >
+            <UiBadge v-if="release.release_type" tone="muted">{{
+              release.release_type
+            }}</UiBadge>
+            <span class="min-w-0 flex-1 truncate text-sm">{{
+              release.name
+            }}</span>
+          </li>
+        </ul>
+      </template>
+      <template #footer>
+        <UiButton variant="secondary" @click="closePreview">
+          {{ t('common.close') }}
+        </UiButton>
+        <UiButton
+          v-if="!previewError && !previewLoading"
+          variant="primary"
+          icon="retry"
+          @click="checkFromPreview"
+        >
+          {{ t('monitor.checkNow') }}
+        </UiButton>
+      </template>
+    </UiModal>
   </div>
 </template>
 
@@ -441,6 +507,7 @@ import UiChips from '/src/components/ui/UiChips.vue'
 import UiEmpty from '/src/components/ui/UiEmpty.vue'
 import UiIconButton from '/src/components/ui/UiIconButton.vue'
 import UiMenu from '/src/components/ui/UiMenu.vue'
+import UiModal from '/src/components/ui/UiModal.vue'
 import UiProgress from '/src/components/ui/UiProgress.vue'
 import UiSelect from '/src/components/ui/UiSelect.vue'
 import UiSkeleton from '/src/components/ui/UiSkeleton.vue'
@@ -611,6 +678,15 @@ const checkingAll = ref(false)
 const query = ref('')
 const show = ref('all')
 const editing = ref(null)
+const previewWatch = ref(null)
+const previewData = ref(null)
+const previewLoading = ref(false)
+const previewError = ref('')
+const previewTracks = computed(() => previewData.value?.tracks || [])
+const previewReleases = computed(() => previewData.value?.releases || [])
+const previewEmpty = computed(
+  () => !previewTracks.value.length && !previewReleases.value.length
+)
 const searchInput = ref(null)
 const selected = ref(new Set())
 const bulkInterval = ref(360)
@@ -945,6 +1021,34 @@ function onSaved(updated) {
   setTimeout(load, 4000)
 }
 
+async function preview(item) {
+  previewWatch.value = item
+  previewData.value = null
+  previewError.value = ''
+  previewLoading.value = true
+  try {
+    const res = await monitorAPI.previewMonitoredPlaylist(item.id)
+    previewData.value = res.data
+  } catch {
+    previewError.value = t('monitor.previewFailed')
+  } finally {
+    previewLoading.value = false
+  }
+}
+
+function closePreview() {
+  previewWatch.value = null
+  previewData.value = null
+  previewError.value = ''
+}
+
+function checkFromPreview() {
+  if (!previewWatch.value) return
+  const item = previewWatch.value
+  closePreview()
+  check(item)
+}
+
 async function check(item) {
   startCheck(item)
   try {
@@ -1001,6 +1105,11 @@ function menuFor(item) {
       icon: 'retry',
       disabled: checking.value.has(item.id),
       action: () => check(item),
+    },
+    {
+      label: t('monitor.preview'),
+      icon: 'eye',
+      action: () => preview(item),
     },
     {
       label: t('monitor.edit'),

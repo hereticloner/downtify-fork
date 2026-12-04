@@ -1159,6 +1159,12 @@ export default {
       'New tracks from these playlists and artists download automatically.',
     interval: 'Check every',
     addFailed: "Couldn't watch that link. Check it and try again.",
+    preview: 'Preview',
+    previewTitle: 'Preview {name}',
+    previewHint:
+      'Lists what a check would download right now. Nothing is downloaded.',
+    previewEmpty: 'Nothing new right now — everything is already downloaded.',
+    previewFailed: "Couldn't read what this watch would download.",
     checkAll: 'Check all now',
     checkNow: 'Check now',
     checking: 'Checking {name}…',
@@ -1442,6 +1448,9 @@ export default {
     lyricsProviders: 'Providers',
     lyricsProvidersHint:
       'Each track tries the enabled providers in this order until one has lyrics. What a provider didn’t have is remembered for a month, so it isn’t asked again for every download.',
+    replaygain: 'Write ReplayGain tags',
+    replaygainHint:
+      'Measure each download and tag it with a ReplayGain track gain, so Navidrome and other players even out loudness.',
     lyricsLrclibHint: 'Community database — plain and time-synced lyrics',
     lyricsNetease: 'NetEase Cloud Music',
     lyricsNeteaseHint: 'Large catalogue, usually time-synced',

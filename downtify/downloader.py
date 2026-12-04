@@ -35,6 +35,7 @@ from mutagen.oggvorbis import OggVorbis
 from yt_dlp.postprocessor.ffmpeg import FFmpegExtractAudioPP
 
 from . import lyrics as lyrics_mod
+from . import replaygain
 from . import spotify as spotify_mod
 from .cookies import CookiesStore
 from .download_policy import DownloadPolicyBlocked
@@ -353,10 +354,12 @@ class Downloader:
         overwrite_existing_files: bool = True,
         cookies_store: Optional[CookiesStore] = None,
         audio_providers: Optional[list[str]] = None,
+        write_replaygain: bool = False,
     ):
         self.download_dir = Path(download_dir)
         self.download_dir.mkdir(parents=True, exist_ok=True)
         self.audio_providers = self._normalize_audio_providers(audio_providers)
+        self.write_replaygain = bool(write_replaygain)
         # Resolves DOWNTIFY_COOKIES_FILE and the cookies.txt uploaded
         # through the settings UI, in that order of precedence. ``None``
         # keeps the env-var-only behavior for direct/standalone use.
@@ -911,6 +914,9 @@ class Downloader:
             )
         except Exception:
             logger.exception('Failed to embed metadata into {}', final_path)
+
+        if self.write_replaygain:
+            replaygain.embed(final_path)
 
         if self.download_cover_art and save_album_cover:
             try:

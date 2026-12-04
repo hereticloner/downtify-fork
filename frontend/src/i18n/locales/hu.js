@@ -1175,6 +1175,12 @@ export default {
       'Ezeknek a listáknak és előadóknak az új számai automatikusan letöltődnek.',
     interval: 'Ellenőrzés',
     addFailed: 'Nem sikerült figyelni a linket. Ellenőrizd és próbáld újra.',
+    preview: 'Előnézet',
+    previewTitle: '{name} előnézete',
+    previewHint:
+      'Megmutatja, mit töltene le most egy ellenőrzés. Semmi nem töltődik le.',
+    previewEmpty: 'Most nincs semmi új — minden már le van töltve.',
+    previewFailed: 'Nem sikerült kiolvasni, mit töltene le ez a figyelés.',
     checkAll: 'Összes ellenőrzése most',
     checkNow: 'Ellenőrzés most',
     checking: '{name} ellenőrzése…',
@@ -1467,6 +1473,9 @@ export default {
     lyricsProviders: 'Szolgáltatók',
     lyricsProvidersHint:
       'Minden szám ebben a sorrendben próbálja az engedélyezett szolgáltatókat, amíg valamelyiknél nincs dalszöveg. Amit egy szolgáltató nem talált, azt egy hónapig megjegyzi, így nem kérdezi meg minden letöltésnél.',
+    replaygain: 'ReplayGain tagek írása',
+    replaygainHint:
+      'Minden letöltést megmér, és ReplayGain hangerősség-növeléssel lát el, hogy a Navidrome és más lejátszók kiegyenlítsék a hangerőt.',
     lyricsLrclibHint: 'Közösségi adatbázis — sima és időzített dalszöveg',
     lyricsNetease: 'NetEase Cloud Music',
     lyricsNeteaseHint: 'Nagy katalógus, általában időzített',

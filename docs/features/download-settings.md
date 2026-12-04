@@ -184,6 +184,10 @@ When downloading via YouTube URL, metadata (title, artist, cover) comes from You
 
 Downtify re-downloads the track using that exact video while keeping all Spotify metadata (title, artist, album, cover art, lyrics).
 
+## ReplayGain tags
+
+**Settings → Tags & lyrics → Write ReplayGain tags** measures each download with ffmpeg's EBU R128 loudness scan and writes `REPLAYGAIN_TRACK_GAIN`/`REPLAYGAIN_TRACK_PEAK` (MP3 `TXXX`, FLAC/Ogg/Opus Vorbis comments, M4A freeform). Navidrome and other players use the gain to even out loudness between tracks. Files already in the library get the tags when **Library → Upgrade library** rewrites them. Off by default: the scan adds a few seconds to every download.
+
 ## Embedded metadata
 
 Downtify embeds the following tags in every downloaded file, regardless of format:

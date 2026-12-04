@@ -1170,6 +1170,12 @@ export default {
       'Bu çalma listelerinden ve sanatçılardan gelen yeni parçalar otomatik indirilir.',
     interval: 'Kontrol sıklığı',
     addFailed: 'Bu bağlantı izlenemedi. Kontrol edip tekrar dene.',
+    preview: 'Önizle',
+    previewTitle: '{name} önizlemesi',
+    previewHint:
+      'Bir kontrolün şu anda ne indireceğini listeler. Hiçbir şey indirilmez.',
+    previewEmpty: 'Şu anda yeni bir şey yok — hepsi zaten indirilmiş.',
+    previewFailed: 'Bu takibin ne indireceği okunamadı.',
     checkAll: 'Tümünü şimdi kontrol et',
     checkNow: 'Şimdi kontrol et',
     checking: '{name} kontrol ediliyor…',
@@ -1461,6 +1467,9 @@ export default {
     lyricsProviders: 'Sağlayıcılar',
     lyricsProvidersHint:
       'Her parça, biri sözleri bulana kadar etkin sağlayıcıları bu sırayla dener. Bir sağlayıcıda bulunmayan kayıt bir ay hatırlanır, böylece her indirmede yeniden sorulmaz.',
+    replaygain: 'ReplayGain etiketleri yaz',
+    replaygainHint:
+      'Her indirmeyi ölçüp ReplayGain parça kazancıyla etiketler; Navidrome ve diğer oynatıcılar ses seviyesini dengeler.',
     lyricsLrclibHint: 'Topluluk veritabanı — düz ve zamanlı sözler',
     lyricsNetease: 'NetEase Cloud Music',
     lyricsNeteaseHint: 'Geniş katalog, genellikle zamanlı',

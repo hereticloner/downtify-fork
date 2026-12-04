@@ -1175,6 +1175,11 @@ export default {
       'Novas faixas destas playlists e artistas são baixadas automaticamente.',
     interval: 'Verificar a cada',
     addFailed: 'Não foi possível monitorar esse link. Confira e tente de novo.',
+    preview: 'Pré-visualizar',
+    previewTitle: 'Prévia de {name}',
+    previewHint: 'Lista o que uma verificação baixaria agora. Nada é baixado.',
+    previewEmpty: 'Nada novo agora — tudo já foi baixado.',
+    previewFailed: 'Não foi possível ler o que esta vigilância baixaria.',
     checkAll: 'Verificar tudo agora',
     checkNow: 'Verificar agora',
     checking: 'Verificando {name}…',
@@ -1467,6 +1472,9 @@ export default {
     lyricsProviders: 'Provedores',
     lyricsProvidersHint:
       'Cada faixa tenta os provedores ativados nesta ordem até um ter a letra. O que um provedor não tinha fica registrado por um mês, para ele não ser consultado de novo a cada download.',
+    replaygain: 'Escrever tags ReplayGain',
+    replaygainHint:
+      'Mede cada download e o marca com o ganho de ReplayGain, para o Navidrome e outros players equalizarem o volume.',
     lyricsLrclibHint: 'Banco comunitário — letras simples e sincronizadas',
     lyricsNetease: 'NetEase Cloud Music',
     lyricsNeteaseHint: 'Catálogo grande, normalmente sincronizado',

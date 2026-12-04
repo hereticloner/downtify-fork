@@ -1026,6 +1026,9 @@ def build_app() -> FastAPI:
         overwrite_existing_files=bool(
             api.state.settings.get('overwrite_existing_files', True)
         ),
+        write_replaygain=bool(
+            api.state.settings.get('write_replaygain', False)
+        ),
         audio_providers=api._effective_audio_providers(api.state.settings),
     )
     yt_clients = api.state.settings.get('yt_player_clients') or []

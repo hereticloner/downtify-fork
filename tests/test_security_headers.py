@@ -53,8 +53,11 @@ def test_a_rejected_request_carries_them_too(client):
     response = client.get('/api/settings')
     assert response.status_code == 401
     assert response.headers['X-Content-Type-Options'] == 'nosniff'
+    assert response.headers['Content-Security-Policy'].startswith(
+        "default-src 'self'"
+    )
     assert (
-        response.headers['Content-Security-Policy'] == "frame-ancestors 'none'"
+        "frame-ancestors 'none'" in response.headers['Content-Security-Policy']
     )
 
 

@@ -1,9 +1,10 @@
 """Baseline security headers on every response.
 
-The app is served from this origin (and through ``tailscale serve``), so the
-headers here are the ones that cannot change how the SPA renders: no
-``default-src`` CSP yet, which would need the bundle, inline style
-attributes and ``blob:`` media checked in a browser first.
+The app is served from this origin (and through ``tailscale serve``), so
+the policy below keeps the SPA working: its own bundle and API, inline
+style attributes (Vue binds ``style``), ``blob:`` media for the player and
+``https:`` covers/streams from the sources. There is no inline script, so
+``script-src`` stays ``'self'``.
 
 Every header is added only when the response does not already carry it, so
 a route can override any of them.
@@ -13,12 +14,26 @@ from __future__ import annotations
 
 from typing import Any
 
+CSP = '; '.join((
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: https:",
+    "connect-src 'self' ws: wss:",
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+))
+
 HEADERS: tuple[tuple[str, str], ...] = (
     # A mis-sniffed media or JSON response must not be treated as script.
     ('X-Content-Type-Options', 'nosniff'),
     # Nothing embeds this app; ``frame-ancestors`` is the modern half of it.
     ('X-Frame-Options', 'DENY'),
-    ('Content-Security-Policy', "frame-ancestors 'none'"),
+    ('Content-Security-Policy', CSP),
     # Signed stream URLs must not leak into a third party's referrer.
     ('Referrer-Policy', 'strict-origin-when-cross-origin'),
 )

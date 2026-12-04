@@ -1201,6 +1201,13 @@ export default {
       'Les nouveaux titres de ces playlists et artistes sont téléchargés automatiquement.',
     interval: 'Vérifier toutes les',
     addFailed: 'Impossible de surveiller ce lien. Vérifiez-le et réessayez.',
+    preview: 'Aperçu',
+    previewTitle: 'Aperçu de {name}',
+    previewHint:
+      "Liste ce qu'une vérification téléchargerait maintenant. Rien n'est téléchargé.",
+    previewEmpty: "Rien de nouveau pour l'instant — tout est déjà téléchargé.",
+    previewFailed:
+      'Impossible de lire ce que cette surveillance téléchargerait.',
     checkAll: 'Tout vérifier',
     checkNow: 'Vérifier maintenant',
     checking: 'Vérification de {name}…',
@@ -1498,6 +1505,9 @@ export default {
     lyricsProviders: 'Fournisseurs',
     lyricsProvidersHint:
       'Chaque titre essaie les fournisseurs activés dans cet ordre jusqu’à ce que l’un ait des paroles. Ce qu’un fournisseur n’avait pas est retenu un mois, pour ne pas l’interroger à chaque téléchargement.',
+    replaygain: 'Écrire les étiquettes ReplayGain',
+    replaygainHint:
+      "Mesure chaque téléchargement et l'étiquette avec le gain ReplayGain, pour que Navidrome et les autres lecteurs égalisent le volume.",
     lyricsLrclibHint: 'Base communautaire — paroles simples et synchronisées',
     lyricsNetease: 'NetEase Cloud Music',
     lyricsNeteaseHint: 'Vaste catalogue, généralement synchronisé',

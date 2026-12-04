@@ -42,7 +42,7 @@ from typing import Any, Callable, Optional
 from loguru import logger
 from mutagen import File as MutagenFile
 
-from . import cover_sources, spotify
+from . import cover_sources, replaygain, spotify
 from . import lyrics as lyrics_mod
 from .downloader import embed_lyrics, embed_metadata
 from .library_catalog import (
@@ -499,6 +499,7 @@ def _write_upgrade(
     artwork: _Artwork,
     new_lyrics: Optional[lyrics_mod.Lyrics],
     write_tags: bool,
+    replaygain_tags: bool = False,
 ) -> Optional[str]:
     """Rewrite *full* through a verified working copy; error text or ``None``."""
 
@@ -527,6 +528,8 @@ def _write_upgrade(
                 new_lyrics,
                 sidecar=stage.staged.with_suffix('.lrc'),
             )
+        if replaygain_tags:
+            replaygain.embed(stage.staged)
     except Exception as exc:
         _discard(stage)
         logger.opt(exception=True).warning(
@@ -623,6 +626,7 @@ def upgrade_track(
         artwork=artwork,
         new_lyrics=new_lyrics,
         write_tags=bool(changed),
+        replaygain_tags=bool(deps.settings().get('write_replaygain', False)),
     )
     if error == _READ_ONLY_DETAIL:
         # The folder turned read-only while the track was being worked

@@ -591,6 +591,15 @@
                   >
                     <LyricsOrder v-model="s.lyrics_providers" class="w-full" />
                   </SettingRow>
+                  <SettingRow
+                    :label="t('settings.replaygain')"
+                    :description="t('settings.replaygainHint')"
+                  >
+                    <UiSwitch
+                      v-model="s.write_replaygain"
+                      :aria-label="t('settings.replaygain')"
+                    />
+                  </SettingRow>
                 </SettingGroup>
               </template>
 
