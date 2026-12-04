@@ -262,7 +262,7 @@ export default {
     inputLabel: 'Link vagy keresés',
     inputPlaceholder:
       'Spotify vagy YouTube Music link, vagy előadó, album, dal…',
-    getIt: 'Letöltés',
+    getIt: 'Megnyitás',
     hintSpotify: 'Számok, albumok, lejátszási listák és előadók',
     hintYoutube: 'YouTube Music dalok, albumok, lejátszási listák és előadók',
     hintDeezer: 'Deezer számok, albumok, lejátszási listák és előadók',

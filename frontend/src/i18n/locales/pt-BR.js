@@ -262,7 +262,7 @@ export default {
     inputLabel: 'Link ou busca',
     inputPlaceholder:
       'Link do Spotify ou YouTube Music, ou um artista, álbum, música…',
-    getIt: 'Baixar',
+    getIt: 'Abrir',
     hintSpotify: 'Faixas, álbuns, playlists e artistas',
     hintYoutube: 'Músicas, álbuns, playlists e artistas do YouTube Music',
     hintDeezer: 'Faixas, álbuns, playlists e artistas do Deezer',

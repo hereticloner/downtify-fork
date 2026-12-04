@@ -179,10 +179,16 @@
               class="flex flex-col border-b-2 border-line"
             >
               <li
-                v-for="song in shownSongs"
+                v-for="(song, i) in shownSongs"
                 :key="song.song_id"
                 class="flex h-14 items-center gap-3 border-b border-line-2 px-3 transition-colors duration-100 last:border-b-0 hover:bg-surface-2"
               >
+                <SongPlayCell
+                  :song="song"
+                  :index="i"
+                  :songs="shownSongs"
+                  :context="playlistActions.contextFor(playlist)"
+                />
                 <CoverArt
                   :src="song.cover_url"
                   :name="song.album_name || song.name"
@@ -272,6 +278,7 @@ import DetailState from '/src/components/library/DetailState.vue'
 import PlayButton from '/src/components/library/PlayButton.vue'
 import PlaylistStatus from '/src/components/library/PlaylistStatus.vue'
 import SelectionBar from '/src/components/library/SelectionBar.vue'
+import SongPlayCell from '/src/components/library/SongPlayCell.vue'
 import TrackList from '/src/components/library/TrackList.vue'
 import DownloadState from '/src/components/search/DownloadState.vue'
 import API from '/src/model/api'

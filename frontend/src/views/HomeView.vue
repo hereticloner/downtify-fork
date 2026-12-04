@@ -45,7 +45,7 @@
             type="submit"
             variant="primary"
             size="lg"
-            :icon="kind.type === 'link' ? 'download' : 'search'"
+            :icon="kind.type === 'link' ? 'arrow-up-right' : 'search'"
             :disabled="kind.type === 'empty'"
           >
             {{

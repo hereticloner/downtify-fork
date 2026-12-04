@@ -109,9 +109,13 @@
         </template>
         <template #actions>
           <template v-if="details.tracks.length">
+            <PlayButton
+              :label="t('actions.playAll')"
+              :playing="playingAll"
+              @click="toggleAll"
+            />
             <UiButton
               v-if="newSongs.length"
-              variant="primary"
               size="lg"
               icon="download"
               :loading="submitting"
@@ -241,6 +245,7 @@
                 :song="row.song"
                 :index="row.index"
                 :queue="playQueue"
+                :songs="details.tracks"
                 :context="playContext"
               />
               <CoverArt
@@ -310,12 +315,16 @@ import UiEmpty from '/src/components/ui/UiEmpty.vue'
 import UiIconButton from '/src/components/ui/UiIconButton.vue'
 import UiSkeleton from '/src/components/ui/UiSkeleton.vue'
 import CollectionHero from '/src/components/library/CollectionHero.vue'
+import PlayButton from '/src/components/library/PlayButton.vue'
 import TrackDownPlayHeader from '/src/components/library/TrackDownPlayHeader.vue'
 import DownloadState from '/src/components/search/DownloadState.vue'
 import ReleaseCard from '/src/components/search/ReleaseCard.vue'
 import SongPlayCell from '/src/components/library/SongPlayCell.vue'
 import API from '/src/model/api'
 import monitorAPI from '/src/model/monitor'
+import { usePlayer } from '/src/model/player'
+import { songToPlayerTrack } from '/src/model/stream'
+import { useTrackActions } from '/src/model/trackActions'
 import {
   jobSongKey,
   useDownloadManager,
@@ -336,6 +345,8 @@ const dm = useDownloadManager()
 const tracker = useProgressTracker()
 const library = useLibrary()
 const ui = useUi()
+const player = usePlayer()
+const actions = useTrackActions()
 
 const details = ref(null)
 const loading = ref(false)
@@ -419,6 +430,34 @@ const playContext = computed(() =>
       }
     : null
 )
+
+// The whole release, played as one queue: downloaded songs from the
+// library, the rest streamed - no download needed to listen.
+const playingAll = computed(() => {
+  const context = player.context.value
+  const here = playContext.value
+  return (
+    !!here &&
+    player.isPlaying.value &&
+    context?.type === here.type &&
+    context?.title === here.title
+  )
+})
+
+function playAll() {
+  const songs = details.value?.tracks || []
+  if (!songs.length) return
+  actions.play(
+    songs.map((song) => songToPlayerTrack(song, library.findTrack)),
+    0,
+    playContext.value
+  )
+}
+
+function toggleAll() {
+  if (playingAll.value) player.toggle()
+  else playAll()
+}
 
 // Playlist Monitor has no Deezer support: watching a Deezer playlist or
 // artist for updates isn't offered, only downloading what's there now.

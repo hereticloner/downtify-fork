@@ -272,7 +272,7 @@ export default {
     inputLabel: 'Lien ou recherche',
     inputPlaceholder:
       'Lien Spotify ou YouTube Music, ou un artiste, album, titre…',
-    getIt: 'Récupérer',
+    getIt: 'Ouvrir',
     hintSpotify: 'Titres, albums, playlists et artistes',
     hintYoutube: 'Titres, albums, playlists et artistes YouTube Music',
     hintDeezer: 'Titres, albums, playlists et artistes Deezer',

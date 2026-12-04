@@ -258,7 +258,7 @@ export default {
     inputLabel: 'Линк или търсене',
     inputPlaceholder:
       'Линк от Spotify или YouTube Music, или изпълнител, албум, песен…',
-    getIt: 'Изтегли',
+    getIt: 'Отвори',
     hintSpotify: 'Песни, албуми, плейлисти и изпълнители',
     hintYoutube: 'Песни, албуми, плейлисти и изпълнители от YouTube Music',
     hintDeezer: 'Песни, албуми, плейлисти и изпълнители от Deezer',

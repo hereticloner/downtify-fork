@@ -251,11 +251,11 @@ export default {
     greetingAfternoon: 'Good afternoon',
     greetingEvening: 'Good evening',
     greetingNight: 'Up late?',
-    lead: 'Paste a link to download it, or search for something new.',
+    lead: 'Paste a link to play it, or search for something new.',
     inputLabel: 'Link or search',
     inputPlaceholder:
       'Spotify or YouTube Music link, or an artist, album, song…',
-    getIt: 'Get it',
+    getIt: 'Open',
     hintSpotify: 'Tracks, albums, playlists and artists',
     hintYoutube: 'YouTube Music songs, albums, playlists and artists',
     hintDeezer: 'Deezer tracks, albums, playlists and artists',

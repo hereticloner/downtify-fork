@@ -253,11 +253,11 @@ export default {
     greetingAfternoon: 'Tünaydın',
     greetingEvening: 'İyi akşamlar',
     greetingNight: 'Hâlâ uyanık mısın?',
-    lead: 'İndirmek için bir bağlantı yapıştır ya da yeni bir şey ara.',
+    lead: 'Çalmak için bir bağlantı yapıştır ya da yeni bir şey ara.',
     inputLabel: 'Bağlantı veya arama',
     inputPlaceholder:
       'Spotify veya YouTube Music bağlantısı ya da sanatçı, albüm, şarkı…',
-    getIt: 'İndir',
+    getIt: 'Aç',
     hintSpotify: 'Parçalar, albümler, çalma listeleri ve sanatçılar',
     hintYoutube:
       'YouTube Music şarkıları, albümleri, çalma listeleri ve sanatçıları',

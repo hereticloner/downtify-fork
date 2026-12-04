@@ -45,9 +45,13 @@
         </template>
         <template #actions>
           <template v-if="artist.songs.length">
+            <PlayButton
+              :label="t('actions.playAll')"
+              :playing="playingAll"
+              @click="toggleAll"
+            />
             <UiButton
               v-if="topSongs.newSongs.length"
-              variant="primary"
               size="lg"
               icon="download"
               :loading="topSongs.submitting"
@@ -145,9 +149,14 @@ import UiButton from '/src/components/ui/UiButton.vue'
 import UiEmpty from '/src/components/ui/UiEmpty.vue'
 import UiSkeleton from '/src/components/ui/UiSkeleton.vue'
 import CollectionHero from '/src/components/library/CollectionHero.vue'
+import PlayButton from '/src/components/library/PlayButton.vue'
 import TopSongsPanel from '/src/components/library/TopSongsPanel.vue'
 import API from '/src/model/api'
+import { useLibrary } from '/src/model/library'
+import { usePlayer } from '/src/model/player'
+import { songToPlayerTrack } from '/src/model/stream'
 import { useTopSongs } from '/src/model/topSongs'
+import { useTrackActions } from '/src/model/trackActions'
 import { classifyInput } from '/src/lib/input'
 import { splitLength } from '/src/lib/format'
 import { useI18n } from '/src/i18n'
@@ -162,6 +171,45 @@ const error = ref('')
 // The list, its selection and its downloads - shared with the artist
 // page's Top songs tab (see model/topSongs.js).
 const topSongs = useTopSongs(artist)
+
+const player = usePlayer()
+const library = useLibrary()
+const actions = useTrackActions()
+const playContext = computed(() =>
+  artist.value
+    ? {
+        type: 'artist',
+        title: artist.value.name || '',
+        cover: artist.value.cover_url || '',
+        route: { name: 'TopSongs', query: { url: url.value } },
+      }
+    : null
+)
+const playingAll = computed(() => {
+  const context = player.context.value
+  return (
+    !!playContext.value &&
+    player.isPlaying.value &&
+    context?.type === 'artist' &&
+    context?.title === playContext.value.title
+  )
+})
+
+// The artist's top songs, played as one queue: downloaded ones from the
+// library, the rest streamed - no download needed to listen.
+function toggleAll() {
+  if (playingAll.value) {
+    player.toggle()
+    return
+  }
+  const songs = artist.value?.songs || []
+  if (!songs.length) return
+  actions.play(
+    songs.map((song) => songToPlayerTrack(song, library.findTrack)),
+    0,
+    playContext.value
+  )
+}
 
 const url = computed(() => String(route.query.url || ''))
 const kind = computed(() => classifyInput(url.value))
